@@ -4,14 +4,14 @@ import {
   QrCode,
   Plus,
   ChevronDown,
-  ShieldCheck,
-  UserCheck,
   LogOut,
   Database,
   Warehouse,
+  Users,
 } from 'lucide-react';
 import type { AppRoute, Material, Profile, UserRole } from '../../types/database';
 import { formatNumber } from '../../lib/utils';
+import { ROLE_LABEL, ROLE_ORDER, ROLE_SHORT_LABEL, hasPermission } from '../../lib/roles';
 
 interface HeaderProps {
   activeRoute: AppRoute;
@@ -22,6 +22,7 @@ interface HeaderProps {
   onOpenTransaction: (type: 'in' | 'out') => void;
   onSwitchDemoRole: (role: UserRole) => void;
   onOpenSetupGuide: () => void;
+  onOpenUserManagement: () => void;
   onSignOut: () => void;
 }
 
@@ -44,6 +45,7 @@ export function Header({
   onOpenTransaction,
   onSwitchDemoRole,
   onOpenSetupGuide,
+  onOpenUserManagement,
   onSignOut,
 }: HeaderProps) {
   const [query, setQuery] = useState('');
@@ -168,14 +170,16 @@ export function Header({
           <QrCode className="w-4 h-4" />
         </button>
 
-        <button
-          type="button"
-          onClick={() => onOpenTransaction('in')}
-          className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Catat Transaksi
-        </button>
+        {hasPermission(user.role, 'recordTransaction') && (
+          <button
+            type="button"
+            onClick={() => onOpenTransaction('in')}
+            className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Catat Transaksi
+          </button>
+        )}
 
         <div className="relative" ref={profileRef}>
           <button
@@ -200,7 +204,7 @@ export function Header({
                 {user.full_name}
               </p>
               <p className="text-[11px] text-slate-500">
-                {user.role === 'admin' ? 'Admin Gudang' : 'Staff Lapangan'}
+                {ROLE_LABEL[user.role]}
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -216,39 +220,39 @@ export function Header({
                 <p className="text-[11px] font-medium text-slate-400 mb-1.5">
                   Simulasi Peran (RBAC)
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchDemoRole('admin');
-                      setProfileMenuOpen(false);
-                    }}
-                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 border cursor-pointer ${
-                      user.role === 'admin'
-                        ? 'bg-blue-50 border-blue-200 text-blue-700'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchDemoRole('staff');
-                      setProfileMenuOpen(false);
-                    }}
-                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 border cursor-pointer ${
-                      user.role === 'staff'
-                        ? 'bg-blue-50 border-blue-200 text-blue-700'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    Staff
-                  </button>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {ROLE_ORDER.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => {
+                        onSwitchDemoRole(r);
+                        setProfileMenuOpen(false);
+                      }}
+                      className={`min-h-[36px] px-1.5 rounded-lg text-[11px] font-medium flex items-center justify-center border cursor-pointer ${
+                        user.role === r
+                          ? 'bg-blue-50 border-blue-200 text-blue-700'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {ROLE_SHORT_LABEL[r]}
+                    </button>
+                  ))}
                 </div>
               </div>
+              {hasPermission(user.role, 'manageUsers') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenUserManagement();
+                    setProfileMenuOpen(false);
+                  }}
+                  className="w-full px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5 text-blue-600" />
+                  Kelola Pengguna
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

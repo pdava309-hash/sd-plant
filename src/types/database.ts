@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'staff';
+export type UserRole = 'admin' | 'staff' | 'karyawan';
 
 export type MaterialUnit =
   | 'pcs'

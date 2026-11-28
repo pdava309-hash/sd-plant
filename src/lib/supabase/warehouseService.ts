@@ -7,6 +7,7 @@ import type {
   StockTransaction,
   UserRole,
 } from '../../types/database';
+import { ROLE_LABEL } from '../roles';
 
 const STORAGE_KEYS = {
   MATERIALS: 'logistock_wms_materials_v2',
@@ -33,6 +34,15 @@ export const DEMO_PROFILES: Profile[] = [
     department: 'Operator Lapangan — Zona A & B',
     avatar_url: null,
     created_at: '2026-02-14T08:00:00Z',
+  },
+  {
+    id: 'usr-karyawan-01',
+    email: 'rina.karyawan@logistock.id',
+    full_name: 'Rina Maharani',
+    role: 'karyawan',
+    department: 'Produksi — Line A',
+    avatar_url: null,
+    created_at: '2026-03-02T08:00:00Z',
   },
 ];
 
@@ -459,6 +469,17 @@ function writeStore<T>(key: string, value: T): void {
   }
 }
 
+/** Profil lokal + akun demo yang belum ada di penyimpanan (mis. data lama). */
+function loadProfiles(): Profile[] {
+  const stored = readStore<Profile[]>(STORAGE_KEYS.PROFILES, DEMO_PROFILES);
+  const missingDemo = DEMO_PROFILES.filter((d) => !stored.some((p) => p.id === d.id));
+  return missingDemo.length > 0 ? [...stored, ...missingDemo] : stored;
+}
+
+function portalMismatchMessage(actual: UserRole, portal: UserRole): string {
+  return `Akun ini terdaftar sebagai ${ROLE_LABEL[actual]}. Silakan masuk melalui portal ${ROLE_LABEL[actual]}, bukan portal ${ROLE_LABEL[portal]}.`;
+}
+
 export const warehouseService = {
   isLiveSupabase(): boolean {
     return isSupabaseConfigured;
@@ -479,7 +500,7 @@ export const warehouseService = {
         id: data.user.id,
         email: data.user.email ?? '',
         full_name: (data.user.user_metadata?.full_name as string) ?? data.user.email ?? 'User',
-        role: (data.user.user_metadata?.role as UserRole) ?? 'staff',
+        role: (data.user.user_metadata?.role as UserRole) ?? 'karyawan',
         department: 'Operasional Gudang',
         created_at: data.user.created_at,
       };
@@ -499,23 +520,30 @@ export const warehouseService = {
     return target;
   },
 
-  async signIn(email: string, password: string): Promise<Profile> {
+  async signIn(email: string, password: string, portal?: UserRole): Promise<Profile> {
     const supabase = getSupabaseClient();
     if (supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw new Error(error.message);
       const profile = await this.getSessionUser();
       if (!profile) throw new Error('Profil pengguna tidak ditemukan.');
+      if (portal && profile.role !== portal) {
+        await supabase.auth.signOut();
+        throw new Error(portalMismatchMessage(profile.role, portal));
+      }
       return profile;
     }
 
-    const profiles = readStore<Profile[]>(STORAGE_KEYS.PROFILES, DEMO_PROFILES);
+    const profiles = loadProfiles();
     const found = profiles.find((p) => p.email.toLowerCase() === email.trim().toLowerCase());
     if (!found) {
       throw new Error('Email tidak terdaftar. Gunakan akun demo atau daftar akun baru.');
     }
     if (password.length < 4) {
       throw new Error('Password minimal 4 karakter.');
+    }
+    if (portal && found.role !== portal) {
+      throw new Error(portalMismatchMessage(found.role, portal));
     }
     writeStore(STORAGE_KEYS.SESSION, found);
     return found;
@@ -525,9 +553,11 @@ export const warehouseService = {
     email: string;
     password: string;
     full_name: string;
-    role: UserRole;
+    role?: UserRole; // diabaikan: pendaftaran mandiri selalu menjadi Karyawan
     department?: string;
   }): Promise<Profile> {
+    // Akun Admin/Staff hanya diberikan oleh Admin lewat Kelola Pengguna.
+    const role: UserRole = 'karyawan';
     const supabase = getSupabaseClient();
     if (supabase) {
       const { data, error } = await supabase.auth.signUp({
@@ -536,7 +566,7 @@ export const warehouseService = {
         options: {
           data: {
             full_name: params.full_name,
-            role: params.role,
+            role,
           },
         },
       });
@@ -546,13 +576,13 @@ export const warehouseService = {
         id: data.user.id,
         email: params.email,
         full_name: params.full_name,
-        role: params.role,
+        role,
         department: params.department || 'Operasional Gudang',
         created_at: new Date().toISOString(),
       };
     }
 
-    const profiles = readStore<Profile[]>(STORAGE_KEYS.PROFILES, DEMO_PROFILES);
+    const profiles = loadProfiles();
     if (profiles.some((p) => p.email.toLowerCase() === params.email.trim().toLowerCase())) {
       throw new Error('Email sudah terdaftar.');
     }
@@ -560,7 +590,7 @@ export const warehouseService = {
       id: `usr-${Date.now()}`,
       email: params.email.trim(),
       full_name: params.full_name.trim(),
-      role: params.role,
+      role,
       department: params.department?.trim() || 'Operasional Gudang',
       created_at: new Date().toISOString(),
     };
@@ -576,6 +606,62 @@ export const warehouseService = {
       return;
     }
     localStorage.removeItem(STORAGE_KEYS.SESSION);
+  },
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin,
+      });
+      if (error) throw new Error(error.message);
+      return;
+    }
+    // Mode pratinjau: tidak ada email yang dikirim.
+  },
+
+  async updatePassword(newPassword: string): Promise<void> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw new Error(error.message);
+      return;
+    }
+    // Mode pratinjau: password tidak disimpan.
+  },
+
+  async fetchProfiles(): Promise<Profile[]> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: true });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as Profile[];
+    }
+    return loadProfiles();
+  },
+
+  async updateProfileRole(profileId: string, role: UserRole, actor: Profile): Promise<void> {
+    if (actor.role !== 'admin') {
+      throw new Error('Hanya Admin Gudang yang dapat mengubah level pengguna.');
+    }
+    if (actor.id === profileId) {
+      throw new Error('Anda tidak dapat mengubah level akun Anda sendiri.');
+    }
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase.from('profiles').update({ role }).eq('id', profileId);
+      if (error) throw new Error(error.message);
+      return;
+    }
+    const profiles = loadProfiles();
+    if (!profiles.some((p) => p.id === profileId)) throw new Error('Pengguna tidak ditemukan.');
+    writeStore(
+      STORAGE_KEYS.PROFILES,
+      profiles.map((p) => (p.id === profileId ? { ...p, role } : p))
+    );
   },
 
   async fetchMaterials(): Promise<Material[]> {

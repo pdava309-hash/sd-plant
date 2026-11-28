@@ -23,6 +23,7 @@ import { TransactionTypeChooserModal } from './components/warehouse/TransactionT
 import { ScannerModal } from './components/warehouse/ScannerModal';
 import { AuthView } from './components/warehouse/AuthView';
 import { DeploymentGuideModal } from './components/warehouse/DeploymentGuideModal';
+import { UserManagementModal } from './components/warehouse/UserManagementModal';
 import type {
   AppRoute,
   Material,
@@ -32,6 +33,7 @@ import type {
 } from './types/database';
 import { getSupabaseClient } from './lib/supabase/client';
 import { warehouseService } from './lib/supabase/warehouseService';
+import { ROLE_DESCRIPTION, ROLE_LABEL, hasPermission } from './lib/roles';
 
 export default function App() {
   const [user, setUser] = useState<Profile | null>(null);
@@ -60,6 +62,8 @@ export default function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [setupGuideOpen, setSetupGuideOpen] = useState(false);
   const [ledgerMaterialId, setLedgerMaterialId] = useState<string | null>(null);
+  const [userMgmtOpen, setUserMgmtOpen] = useState(false);
+  const [recovering, setRecovering] = useState(false);
 
   const pushToast = useCallback(
     (type: ToastItem['type'], title: string, message?: string) => {
@@ -122,6 +126,16 @@ export default function App() {
     };
   }, [loadWarehouseData]);
 
+  // Tautan reset password dari email (Supabase) -> tampilkan form kata sandi baru
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
   // Subscribe ke Supabase Realtime jika env aktif
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -163,10 +177,34 @@ export default function App() {
     [materials]
   );
 
+  const canRecordTransaction = hasPermission(user?.role, 'recordTransaction');
+
+  const notifyRestricted = (message: string) =>
+    pushToast('info', 'Akses Dibatasi', message);
+
   const openTransactionModal = (type: 'in' | 'out', materialId?: string) => {
+    if (!canRecordTransaction) {
+      notifyRestricted('Peran Karyawan hanya dapat melihat data stok dan riwayat.');
+      return;
+    }
     setTxModalType(type);
     setTxInitialMaterialId(materialId ?? null);
     setTxModalOpen(true);
+  };
+
+  const openTransactionChooser = () => {
+    if (!canRecordTransaction) {
+      notifyRestricted('Peran Karyawan hanya dapat melihat data stok dan riwayat.');
+      return;
+    }
+    setTxChooserOpen(true);
+  };
+
+  /** Master material (tambah/ubah/hapus) hanya untuk Admin. */
+  const requireManageMaterials = (): boolean => {
+    if (hasPermission(user?.role, 'manageMaterials')) return true;
+    notifyRestricted('Hanya Admin Gudang yang dapat mengelola master material.');
+    return false;
   };
 
   const handleViewMaterialLedger = (materialId: string) => {
@@ -184,13 +222,7 @@ export default function App() {
   const handleSwitchDemoRole = async (role: UserRole) => {
     const updated = await warehouseService.signInWithDemoRole(role);
     setUser(updated);
-    pushToast(
-      'info',
-      `Peran Aktif: ${role === 'admin' ? 'Admin Gudang' : 'Staff Lapangan'}`,
-      role === 'admin'
-        ? 'Anda memiliki akses penuh termasuk CRUD master dan Stock Opname.'
-        : 'Mode operator lapangan aktif untuk pencatatan masuk/keluar cepat.'
-    );
+    pushToast('info', `Peran Aktif: ${ROLE_LABEL[role]}`, ROLE_DESCRIPTION[role]);
   };
 
   const handleSignOut = async () => {
@@ -236,6 +268,23 @@ export default function App() {
     );
   }
 
+  if (recovering) {
+    return (
+      <>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <AuthView
+          recoveryMode
+          onAuthenticated={handleAuthenticated}
+          onRecoveryDone={async () => {
+            setRecovering(false);
+            const profile = await warehouseService.getSessionUser();
+            if (profile) await handleAuthenticated(profile);
+          }}
+        />
+      </>
+    );
+  }
+
   if (!user) {
     return (
       <>
@@ -276,9 +325,10 @@ export default function App() {
             handleViewMaterialLedger(mat.id);
           }}
           onOpenScanner={() => setScannerOpen(true)}
-          onOpenTransaction={() => setTxChooserOpen(true)}
+          onOpenTransaction={openTransactionChooser}
           onSwitchDemoRole={handleSwitchDemoRole}
           onOpenSetupGuide={() => setSetupGuideOpen(true)}
+          onOpenUserManagement={() => setUserMgmtOpen(true)}
           onSignOut={handleSignOut}
         />
 
@@ -304,14 +354,19 @@ export default function App() {
                   materials={materials}
                   userRole={user.role}
                   onAddMaterial={() => {
+                    if (!requireManageMaterials()) return;
                     setEditingMaterial(null);
                     setMaterialModalOpen(true);
                   }}
                   onEditMaterial={(mat) => {
+                    if (!requireManageMaterials()) return;
                     setEditingMaterial(mat);
                     setMaterialModalOpen(true);
                   }}
-                  onDeleteMaterial={(mat) => setDeletingMaterial(mat)}
+                  onDeleteMaterial={(mat) => {
+                    if (!requireManageMaterials()) return;
+                    setDeletingMaterial(mat);
+                  }}
                   onQuickTransaction={(type, matId) => openTransactionModal(type, matId)}
                   onViewLedger={handleViewMaterialLedger}
                 />
@@ -382,7 +437,7 @@ export default function App() {
           if (route !== 'ledger') setLedgerMaterialId(null);
           setActiveRoute(route);
         }}
-        onOpenQuickTransaction={() => setTxChooserOpen(true)}
+        onOpenQuickTransaction={openTransactionChooser}
       />
 
       {/* Modals */}
@@ -471,6 +526,13 @@ export default function App() {
             ? `Anda akan menghapus ${deletingMaterial.nama_material} (${deletingMaterial.qcode}). Tindakan ini tidak dapat dibatalkan.`
             : ''
         }
+      />
+
+      <UserManagementModal
+        open={userMgmtOpen}
+        onClose={() => setUserMgmtOpen(false)}
+        currentUser={user}
+        onNotify={pushToast}
       />
 
       <DeploymentGuideModal
