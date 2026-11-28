@@ -11,6 +11,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import type { Profile, UserRole } from '../../types/database';
 import { warehouseService } from '../../lib/supabase/warehouseService';
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLE_ORDER, ROLE_SHORT_LABEL } from '../../lib/roles';
@@ -31,8 +32,8 @@ const PORTAL_ICON: Record<UserRole, React.ReactNode> = {
 };
 
 const FIELD =
-  'w-full min-h-[46px] px-3.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg placeholder:text-slate-400 transition-colors hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10';
-const LABEL = 'block text-xs font-medium text-slate-700 mb-1.5';
+  'w-full min-h-[46px] px-3.5 text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-[#12233A] border border-slate-300 dark:border-[#2A3B54] rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors hover:border-slate-400 dark:hover:border-slate-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400 focus:ring-4 focus:ring-blue-600/10 dark:focus:ring-blue-400/20';
+const LABEL = 'block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5';
 
 function PasswordField({
   value,
@@ -61,7 +62,7 @@ function PasswordField({
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-        className="absolute right-0 top-0 h-full w-10 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+        className="absolute right-0 top-0 h-full w-10 flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-200 cursor-pointer"
       >
         {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
@@ -205,9 +206,9 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
   const ladderDim = recoveryMode || mode === 'forgot';
 
   return (
-    <div className="min-h-screen bg-white lg:grid lg:grid-cols-12">
+    <div className="min-h-screen bg-white dark:bg-[#0B1626] transition-colors duration-200 lg:grid lg:grid-cols-12">
       {/* Panel merek + tangga level (desktop) */}
-      <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[#0E2238] text-white p-10 xl:p-14">
+      <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[#0E2238] dark:bg-[#070F1B] text-white p-10 xl:p-14 transition-colors duration-200">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-lg bg-[#F5B83D] text-[#0E2238] flex items-center justify-center">
             <Warehouse className="w-5 h-5" />
@@ -265,21 +266,29 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
       </aside>
 
       {/* Panel form */}
-      <div className="lg:col-span-7 flex items-center justify-center px-5 py-10 sm:px-8">
+      <div className="relative lg:col-span-7 flex items-center justify-center px-5 py-10 sm:px-8">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-[360px] space-y-6">
           {/* Merek (mobile) */}
           <div className="lg:hidden flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#0E2238] text-[#F5B83D] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-[#0E2238] text-[#F5B83D] dark:bg-[#F5B83D] dark:text-[#0E2238] flex items-center justify-center">
               <Warehouse className="w-5 h-5" />
             </div>
-            <span className="text-sm font-semibold text-slate-900 tracking-tight">
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-50 tracking-tight">
               LogiStock WMS
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">{title}</h1>
-            <p className="text-sm text-slate-500">{subtitle}</p>
+            {!recoveryMode && mode === 'login' && (
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
+                Selamat datang
+              </p>
+            )}
+            <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50 tracking-tight">{title}</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
           </div>
 
           {/* Portal login */}
@@ -298,8 +307,8 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
                     }}
                     className={`min-h-[60px] rounded-lg border flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/15 ${
                       portal === r
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-[#16294A] dark:text-blue-200'
+                        : 'border-slate-200 bg-white text-slate-500 dark:text-slate-400 hover:border-slate-300 hover:text-slate-800 dark:border-[#2A3B54] dark:bg-[#12233A] dark:text-slate-400 dark:hover:border-slate-500 dark:hover:text-slate-100'
                     }`}
                   >
                     {PORTAL_ICON[r]}
@@ -307,14 +316,14 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
                   </button>
                 ))}
               </div>
-              <p className="lg:hidden text-xs text-slate-500">{ROLE_DESCRIPTION[portal]}</p>
+              <p className="lg:hidden text-xs text-slate-500 dark:text-slate-400">{ROLE_DESCRIPTION[portal]}</p>
             </div>
           )}
 
           {error && (
             <div
               role="alert"
-              className="px-3.5 py-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700"
+              className="px-3.5 py-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700 dark:bg-red-950/40 dark:border-red-900 dark:text-red-300"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
               <span>{error}</span>
@@ -324,7 +333,7 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
           {notice && (
             <div
               role="status"
-              className="px-3.5 py-3 rounded-lg bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-800"
+              className="px-3.5 py-3 rounded-lg bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300"
             >
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-px" />
               <span>{notice}</span>
@@ -376,14 +385,14 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
             {(recoveryMode || mode !== 'forgot') && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
                     {recoveryMode ? 'Kata sandi baru' : 'Kata sandi'}
                   </label>
                   {!recoveryMode && mode === 'login' && (
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
-                      className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
+                      className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                     >
                       Lupa kata sandi?
                     </button>
@@ -428,14 +437,14 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
           </form>
 
           {!recoveryMode && (
-            <div className="text-center text-sm text-slate-500">
+            <div className="text-center text-sm text-slate-500 dark:text-slate-400">
               {mode === 'login' && (
                 <>
                   Belum punya akun?{' '}
                   <button
                     type="button"
                     onClick={() => switchMode('register')}
-                    className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                   >
                     Daftar
                   </button>
@@ -447,7 +456,7 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
                   <button
                     type="button"
                     onClick={() => switchMode('login')}
-                    className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                   >
                     Masuk
                   </button>
@@ -457,7 +466,7 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Kembali ke halaman masuk
@@ -467,8 +476,8 @@ export function AuthView({ onAuthenticated, recoveryMode = false, onRecoveryDone
           )}
 
           {!isLive && !recoveryMode && mode === 'login' && (
-            <div className="pt-5 border-t border-slate-100 space-y-2.5">
-              <p className="text-xs text-slate-400 text-center">Akses cepat mode pratinjau</p>
+            <div className="pt-5 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+              <p className="text-xs text-slate-400 dark:text-slate-500 text-center">Akses cepat mode pratinjau</p>
               <div className="grid grid-cols-3 gap-2">
                 {ROLE_ORDER.map((r) => (
                   <Button
