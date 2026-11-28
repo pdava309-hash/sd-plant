@@ -29,12 +29,27 @@ interface SidebarProps {
   outOfStockCount: number;
 }
 
-const NAV_ITEMS: { id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+type NavIcon = React.ComponentType<{ className?: string }>;
+
+interface NavItem {
+  id: AppRoute;
+  label: string;
+  icon: NavIcon;
+  children?: { id: AppRoute; label: string; icon: NavIcon }[];
+}
+
+const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'materials', label: 'Master Material', icon: Boxes },
-  { id: 'inbound', label: 'Material Masuk', icon: ArrowDownToLine },
-  { id: 'outbound', label: 'Material Keluar', icon: ArrowUpFromLine },
-  { id: 'out-of-stock', label: 'Material Habis', icon: PackageX },
+  {
+    id: 'materials',
+    label: 'Master Material',
+    icon: Boxes,
+    children: [
+      { id: 'inbound', label: 'Material Masuk', icon: ArrowDownToLine },
+      { id: 'outbound', label: 'Material Keluar', icon: ArrowUpFromLine },
+      { id: 'out-of-stock', label: 'Material Habis', icon: PackageX },
+    ],
+  },
   { id: 'opname', label: 'Stock Opname', icon: ClipboardCheck },
   { id: 'ledger', label: 'Kartu Stok', icon: History },
 ];
@@ -93,32 +108,69 @@ export function Sidebar({
           const Icon = item.icon;
           const isActive = activeRoute === item.id;
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              title={collapsed ? item.label : undefined}
-              className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                isActive
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <Icon className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </span>
-              {!collapsed && item.id === 'materials' && lowStockCount > 0 && (
-                <span className="text-xs font-mono tabular-nums text-amber-300">
-                  {lowStockCount}
+            <React.Fragment key={item.id}>
+              <button
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                title={collapsed ? item.label : undefined}
+                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
                 </span>
+                {!collapsed && item.id === 'materials' && lowStockCount > 0 && (
+                  <span className="text-xs font-mono tabular-nums text-amber-300">
+                    {lowStockCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Tombol pintas di dalam Master Material */}
+              {item.children && (
+                <div
+                  className={
+                    collapsed
+                      ? 'space-y-0.5'
+                      : 'ml-5 pl-2.5 border-l border-slate-700 space-y-0.5'
+                  }
+                >
+                  {item.children.map((child) => {
+                    const ChildIcon = child.icon;
+                    const childActive = activeRoute === child.id;
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        onClick={() => onNavigate(child.id)}
+                        title={collapsed ? child.label : undefined}
+                        className={`w-full flex items-center ${
+                          collapsed ? 'justify-center' : 'justify-between'
+                        } gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                          childActive
+                            ? 'bg-blue-600/20 text-blue-200'
+                            : 'text-slate-400 hover:bg-slate-800/80 hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <ChildIcon className="w-3.5 h-3.5 shrink-0" />
+                          {!collapsed && <span className="truncate">{child.label}</span>}
+                        </span>
+                        {!collapsed && child.id === 'out-of-stock' && outOfStockCount > 0 && (
+                          <span className="text-xs font-mono tabular-nums text-red-300">
+                            {outOfStockCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-              {!collapsed && item.id === 'out-of-stock' && outOfStockCount > 0 && (
-                <span className="text-xs font-mono tabular-nums text-red-300">
-                  {outOfStockCount}
-                </span>
-              )}
-            </button>
+            </React.Fragment>
           );
         })}
 

@@ -18,6 +18,7 @@ interface TransactionFormModalProps {
   onClose: () => void;
   initialType: 'in' | 'out';
   initialMaterialId?: string | null;
+  lockType?: boolean;
   materials: Material[];
   user: Profile;
   onRequestScanner: () => void;
@@ -36,6 +37,7 @@ export function TransactionFormModal({
   onClose,
   initialType,
   initialMaterialId,
+  lockType = false,
   materials,
   user,
   onRequestScanner,
@@ -190,7 +192,7 @@ export function TransactionFormModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={txType === 'in' ? 'Catat Barang Masuk (Inbound)' : 'Catat Barang Keluar (Outbound)'}
+      title={txType === 'in' ? 'Catat Material Masuk' : 'Catat Material Keluar'}
       subtitle="Mendukung pencatatan multi-item dalam satu dokumen transaksi secara atomik."
       maxWidth="xl"
       footer={
@@ -209,14 +211,30 @@ export function TransactionFormModal({
               loading={submitting}
               disabled={hasValidationErrors || rows.length === 0}
             >
-              {txType === 'in' ? 'Simpan Barang Masuk' : 'Keluarkan Barang'}
+              {txType === 'in' ? 'Simpan Material Masuk' : 'Keluarkan Barang'}
             </Button>
           </div>
         </div>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Segmented Inbound / Outbound Switch */}
+        {/* Jenis transaksi: terkunci jika dibuka dari menu Masuk / Keluar */}
+        {lockType ? (
+          <div
+            className={`min-h-[44px] px-4 py-2.5 rounded-xl border flex items-center gap-2.5 text-sm font-semibold ${
+              txType === 'in'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}
+          >
+            {txType === 'in' ? (
+              <ArrowDownToLine className="w-4 h-4" />
+            ) : (
+              <ArrowUpFromLine className="w-4 h-4" />
+            )}
+            {txType === 'in' ? 'Material Masuk' : 'Material Keluar'}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
           <button
             type="button"
@@ -228,7 +246,7 @@ export function TransactionFormModal({
             }`}
           >
             <ArrowDownToLine className="w-4 h-4" />
-            Barang Masuk
+            Material Masuk
           </button>
           <button
             type="button"
@@ -240,9 +258,10 @@ export function TransactionFormModal({
             }`}
           >
             <ArrowUpFromLine className="w-4 h-4" />
-            Barang Keluar
+            Material Keluar
           </button>
         </div>
+        )}
 
         {/* Document Header Fields */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
