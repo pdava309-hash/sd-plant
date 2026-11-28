@@ -10,6 +10,13 @@ import {
   formatNumber,
 } from '../../lib/utils';
 
+/** Tanggal (YYYY-MM-DD) menurut zona waktu lokal, bukan UTC. */
+function toLocalDay(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 interface StockLedgerViewProps {
   materials: Material[];
   transactions: StockTransaction[];
@@ -51,7 +58,7 @@ export function StockLedgerView({
         if (typeFilter !== 'ALL' && tx.transaction_type !== typeFilter) {
           return false;
         }
-        const txDay = tx.transaction_date.slice(0, 10);
+        const txDay = toLocalDay(tx.transaction_date);
         if (dateFrom && txDay < dateFrom) return false;
         if (dateTo && txDay > dateTo) return false;
         return true;
@@ -326,7 +333,9 @@ export function StockLedgerView({
               <Card key={tx.id} className="p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   {renderTypeLabel(tx.transaction_type)}
-                  <span className="text-[11px] font-mono text-slate-500">{tx.reference_no}</span>
+                  <span className="text-[11px] text-slate-500 tabular-nums">
+                    {formatDateTimeID(tx.transaction_date)}
+                  </span>
                 </div>
                 <p className="text-sm font-semibold text-slate-900 mt-1">
                   {tx.nama_material ?? mat?.nama_material}

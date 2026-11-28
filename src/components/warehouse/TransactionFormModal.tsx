@@ -6,6 +6,7 @@ import {
   Trash2,
   AlertCircle,
   QrCode,
+  CheckCircle2,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -28,8 +29,21 @@ interface TransactionFormModalProps {
 
 interface LineRow {
   rowId: string;
+  /** Teks yang diketik user (Qcode atau nama material) */
+  query: string;
+  /** Terisi otomatis jika teks cocok dengan material terdaftar */
   materialId: string;
   quantity: string;
+}
+
+const MAX_SUGGESTIONS = 6;
+
+/** Format tanggal lokal untuk <input type="datetime-local"> (bukan UTC). */
+function toLocalInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
 }
 
 export function TransactionFormModal({
@@ -50,7 +64,7 @@ export function TransactionFormModal({
   const [txDate, setTxDate] = useState('');
   const [notes, setNotes] = useState('');
   const [rows, setRows] = useState<LineRow[]>([]);
-  const [matSearch, setMatSearch] = useState('');
+  const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const activeMaterials = useMemo(
@@ -58,33 +72,53 @@ export function TransactionFormModal({
     [materials]
   );
 
-  const filteredMaterials = useMemo(() => {
-    const q = matSearch.trim().toLowerCase();
-    if (!q) return activeMaterials;
-    return activeMaterials.filter(
-      (m) =>
-        m.qcode.toLowerCase().includes(q) ||
-        m.nama_material.toLowerCase().includes(q) ||
-        m.deskripsi.toLowerCase().includes(q)
+  /** Cocokkan teks persis dengan Qcode atau nama material. */
+  const findExactMaterial = (text: string): Material | undefined => {
+    const q = text.trim().toLowerCase();
+    if (!q) return undefined;
+    return (
+      activeMaterials.find((m) => m.qcode.toLowerCase() === q) ??
+      activeMaterials.find((m) => m.nama_material.toLowerCase() === q)
     );
-  }, [activeMaterials, matSearch]);
+  };
 
+  /** Saran material berdasarkan Qcode atau nama. */
+  const getSuggestions = (text: string): Material[] => {
+    const q = text.trim().toLowerCase();
+    const list = q
+      ? activeMaterials.filter(
+          (m) =>
+            m.qcode.toLowerCase().includes(q) || m.nama_material.toLowerCase().includes(q)
+        )
+      : activeMaterials;
+    return list.slice(0, MAX_SUGGESTIONS);
+  };
+
+  // Reset form hanya saat modal dibuka (bukan setiap data material berubah),
+  // supaya input user tidak terhapus ketika realtime sync memuat ulang data.
   useEffect(() => {
     if (!open) return;
     setTxType(initialType);
     setReferenceNo(generateReferenceNo(initialType === 'in' ? 'IN' : 'OUT'));
     setPartyName('');
-    setTxDate(new Date().toISOString().slice(0, 16));
+    setTxDate(toLocalInputValue(new Date()));
     setNotes('');
-    setMatSearch('');
+    setFocusedRowId(null);
 
-    const defaultMatId =
-      initialMaterialId && activeMaterials.some((m) => m.id === initialMaterialId)
-        ? initialMaterialId
-        : activeMaterials[0]?.id ?? '';
+    const preset = initialMaterialId
+      ? materials.find((m) => m.id === initialMaterialId && m.status === 'Aktif')
+      : undefined;
 
-    setRows([{ rowId: `row-${Date.now()}`, materialId: defaultMatId, quantity: '1' }]);
-  }, [open, initialType, initialMaterialId, activeMaterials]);
+    setRows([
+      {
+        rowId: `row-${Date.now()}`,
+        query: preset?.qcode ?? '',
+        materialId: preset?.id ?? '',
+        quantity: '1',
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialType, initialMaterialId]);
 
   const handleTypeSwitch = (nextType: 'in' | 'out') => {
     setTxType(nextType);
@@ -92,13 +126,12 @@ export function TransactionFormModal({
   };
 
   const addRow = () => {
-    const usedIds = new Set(rows.map((r) => r.materialId));
-    const nextMat = activeMaterials.find((m) => !usedIds.has(m.id)) ?? activeMaterials[0];
     setRows((prev) => [
       ...prev,
       {
         rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        materialId: nextMat?.id ?? '',
+        query: '',
+        materialId: '',
         quantity: '1',
       },
     ]);
@@ -113,6 +146,16 @@ export function TransactionFormModal({
     setRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
   };
 
+  const handleQueryChange = (rowId: string, value: string) => {
+    const exact = findExactMaterial(value);
+    updateRow(rowId, { query: value, materialId: exact?.id ?? '' });
+  };
+
+  const selectMaterial = (rowId: string, mat: Material) => {
+    updateRow(rowId, { query: mat.qcode, materialId: mat.id });
+    setFocusedRowId(null);
+  };
+
   // Hitung total keluar per material untuk validasi multi-baris material yang sama
   const validationErrors = useMemo(() => {
     const errors: Record<string, string> = {};
@@ -121,7 +164,9 @@ export function TransactionFormModal({
     rows.forEach((row) => {
       const qty = Number(row.quantity);
       if (!row.materialId) {
-        errors[row.rowId] = 'Pilih material.';
+        errors[row.rowId] = row.query.trim()
+          ? 'Material tidak ditemukan. Pilih dari daftar saran.'
+          : 'Ketik Qcode atau nama material.';
         return;
       }
       if (Number.isNaN(qty) || qty <= 0) {
@@ -157,8 +202,16 @@ export function TransactionFormModal({
       );
       return;
     }
+    if (!txDate) {
+      onError(
+        txType === 'in'
+          ? 'Tanggal material masuk wajib diisi.'
+          : 'Tanggal material keluar wajib diisi.'
+      );
+      return;
+    }
     if (hasValidationErrors) {
-      onError('Periksa kembali jumlah material. Stok keluar tidak boleh melebihi stok tersedia.');
+      onError('Periksa kembali material dan jumlahnya. Stok keluar tidak boleh melebihi stok tersedia.');
       return;
     }
 
@@ -173,7 +226,7 @@ export function TransactionFormModal({
           transaction_type: txType,
           reference_no: referenceNo.trim(),
           party_name: partyName.trim(),
-          transaction_date: txDate ? new Date(txDate).toISOString() : new Date().toISOString(),
+          transaction_date: new Date(txDate).toISOString(),
           notes: notes.trim() || undefined,
           items,
         },
@@ -193,7 +246,7 @@ export function TransactionFormModal({
       open={open}
       onClose={onClose}
       title={txType === 'in' ? 'Catat Material Masuk' : 'Catat Material Keluar'}
-      subtitle="Mendukung pencatatan multi-item dalam satu dokumen transaksi secara atomik."
+      subtitle="Ketik Qcode atau nama material, data lainnya terisi otomatis."
       maxWidth="xl"
       footer={
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -235,32 +288,32 @@ export function TransactionFormModal({
             {txType === 'in' ? 'Material Masuk' : 'Material Keluar'}
           </div>
         ) : (
-        <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
-          <button
-            type="button"
-            onClick={() => handleTypeSwitch('in')}
-            className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-              txType === 'in'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <ArrowDownToLine className="w-4 h-4" />
-            Material Masuk
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTypeSwitch('out')}
-            className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-              txType === 'out'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <ArrowUpFromLine className="w-4 h-4" />
-            Material Keluar
-          </button>
-        </div>
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+            <button
+              type="button"
+              onClick={() => handleTypeSwitch('in')}
+              className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                txType === 'in'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <ArrowDownToLine className="w-4 h-4" />
+              Material Masuk
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTypeSwitch('out')}
+              className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                txType === 'out'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <ArrowUpFromLine className="w-4 h-4" />
+              Material Keluar
+            </button>
+          </div>
         )}
 
         {/* Document Header Fields */}
@@ -298,10 +351,11 @@ export function TransactionFormModal({
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              Tanggal & Waktu Transaksi
+              {txType === 'in' ? 'Tanggal Material Masuk' : 'Tanggal Material Keluar'}
             </label>
             <input
               type="datetime-local"
+              required
               value={txDate}
               onChange={(e) => setTxDate(e.target.value)}
               className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
@@ -309,25 +363,16 @@ export function TransactionFormModal({
           </div>
         </div>
 
-        {/* Filter Material Dropdown + Scan Shortcut */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200">
-          <div className="flex items-center gap-2 flex-1">
-            <input
-              type="search"
-              value={matSearch}
-              onChange={(e) => setMatSearch(e.target.value)}
-              placeholder="Saring daftar nama material / Qcode..."
-              className="flex-1 min-h-[40px] px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-blue-600"
-            />
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={onRequestScanner}
-              icon={<QrCode className="w-4 h-4" />}
-            >
-              Scan Qcode
-            </Button>
-          </div>
+        {/* Toolbar: Scan + Tambah baris */}
+        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={onRequestScanner}
+            icon={<QrCode className="w-4 h-4" />}
+          >
+            Scan Qcode
+          </Button>
           <Button
             size="sm"
             variant="secondary"
@@ -343,36 +388,42 @@ export function TransactionFormModal({
           {rows.map((row, idx) => {
             const selectedMat = materials.find((m) => m.id === row.materialId);
             const rowError = validationErrors[row.rowId];
+            const showSuggestions = focusedRowId === row.rowId && !selectedMat;
+            const suggestions = showSuggestions ? getSuggestions(row.query) : [];
 
             return (
               <div
                 key={row.rowId}
                 className={`p-3.5 rounded-xl border ${
-                  rowError ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/60'
+                  rowError && (row.query || row.materialId)
+                    ? 'border-red-300 bg-red-50/40'
+                    : 'border-slate-200 bg-slate-50/60'
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                   <div className="flex-1 min-w-0">
                     <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                      Item #{idx + 1} · Pilih Material
+                      Item #{idx + 1} · Qcode atau Nama Material
                     </label>
-                    <select
-                      value={row.materialId}
-                      onChange={(e) => updateRow(row.rowId, { materialId: e.target.value })}
+                    <input
+                      type="text"
+                      value={row.query}
+                      autoComplete="off"
+                      onChange={(e) => handleQueryChange(row.rowId, e.target.value)}
+                      onFocus={() => setFocusedRowId(row.rowId)}
+                      onBlur={() =>
+                        setFocusedRowId((cur) => (cur === row.rowId ? null : cur))
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const first = getSuggestions(row.query)[0];
+                          if (!selectedMat && first) selectMaterial(row.rowId, first);
+                        }
+                      }}
+                      placeholder="Contoh: QC-0012 atau Besi Hollow 4x4"
                       className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
-                    >
-                      {(filteredMaterials.some((m) => m.id === row.materialId)
-                        ? filteredMaterials
-                        : selectedMat
-                        ? [selectedMat, ...filteredMaterials]
-                        : filteredMaterials
-                      ).map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.nama_material} ({m.qcode}) — Stok: {formatNumber(m.stok_saat_ini)}{' '}
-                          {m.satuan}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div className="flex items-end gap-2">
@@ -404,17 +455,73 @@ export function TransactionFormModal({
                   </div>
                 </div>
 
+                {/* Daftar saran (muncul saat mengetik) */}
+                {showSuggestions && (
+                  <ul className="mt-2 rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 overflow-hidden">
+                    {suggestions.length === 0 ? (
+                      <li className="px-3 py-2.5 text-xs text-slate-500">
+                        Tidak ada material aktif yang cocok.
+                      </li>
+                    ) : (
+                      suggestions.map((m) => (
+                        <li key={m.id}>
+                          <button
+                            type="button"
+                            // mencegah input kehilangan fokus sebelum klik terproses
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => selectMaterial(row.rowId, m)}
+                            className="w-full min-h-[44px] px-3 py-2 text-left flex items-center justify-between gap-3 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <span className="min-w-0">
+                              <span className="block text-sm text-slate-900 truncate">
+                                {m.nama_material}
+                              </span>
+                              <span className="block text-[11px] font-mono text-slate-500">
+                                {m.qcode}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-[11px] font-mono tabular-nums text-slate-500">
+                              {formatNumber(m.stok_saat_ini)} {m.satuan}
+                            </span>
+                          </button>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                )}
+
+                {/* Data material terisi otomatis */}
                 {selectedMat && (
-                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span className="truncate">{selectedMat.deskripsi}</span>
-                    <span className="font-mono tabular-nums">
-                      Stok saat ini: <strong>{formatNumber(selectedMat.stok_saat_ini)}</strong>{' '}
-                      {selectedMat.satuan}
-                    </span>
+                  <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Data material terisi otomatis
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
+                      <div>
+                        <div className="text-slate-500">Qcode</div>
+                        <div className="font-mono text-slate-900">{selectedMat.qcode}</div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <div className="text-slate-500">Nama Material</div>
+                        <div className="text-slate-900">{selectedMat.nama_material}</div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <div className="text-slate-500">Deskripsi</div>
+                        <div className="text-slate-900">{selectedMat.deskripsi || '-'}</div>
+                      </div>
+                      <div>
+                        <div className="text-slate-500">Stok saat ini</div>
+                        <div className="font-mono tabular-nums text-slate-900">
+                          <strong>{formatNumber(selectedMat.stok_saat_ini)}</strong>{' '}
+                          {selectedMat.satuan}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
 
-                {rowError && (
+                {rowError && (row.query || row.materialId) && (
                   <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-red-600">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{rowError}</span>
