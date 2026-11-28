@@ -32,22 +32,14 @@ export interface Profile {
   created_at: string;
 }
 
-export interface Category {
-  id: string;
-  code: string;
-  name: string;
-  description?: string;
-}
-
 export interface Material {
   id: string;
-  kode_sku: string;
+  qcode: string;
   nama_material: string;
-  kategori: string;
+  deskripsi: string;
   satuan: MaterialUnit;
   stok_saat_ini: number;
   stok_minimum: number;
-  lokasi_rak: string;
   harga_satuan: number;
   foto_material?: string | null;
   status: MaterialStatus;
@@ -58,7 +50,7 @@ export interface Material {
 export interface StockTransaction {
   id: string;
   material_id: string;
-  kode_sku?: string;
+  qcode?: string;
   nama_material?: string;
   satuan?: MaterialUnit;
   transaction_type: TransactionType;
@@ -97,4 +89,11 @@ export interface OpnamePayload {
   notes?: string;
 }
 
-export type AppRoute = 'dashboard' | 'materials' | 'opname' | 'ledger';
+export type AppRoute =
+  | 'dashboard'
+  | 'materials'
+  | 'inbound'
+  | 'outbound'
+  | 'out-of-stock'
+  | 'opname'
+  | 'ledger';

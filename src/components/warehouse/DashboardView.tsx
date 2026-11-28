@@ -61,7 +61,7 @@ export function DashboardView({
     ).length;
 
     return {
-      activeSkuCount: activeMaterials.length,
+      activeMaterialCount: activeMaterials.length,
       totalPhysicalUnits,
       totalValuation,
       criticalCount: criticalItems.length,
@@ -150,11 +150,11 @@ export function DashboardView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500">Total SKU Aktif</span>
+            <span className="text-xs font-medium text-slate-500">Total Material Aktif</span>
             <Boxes className="w-4 h-4 text-blue-600 shrink-0" />
           </div>
           <p className="text-2xl sm:text-3xl font-bold text-slate-900 font-mono tabular-nums mt-2">
-            {formatNumber(kpis.activeSkuCount)}
+            {formatNumber(kpis.activeMaterialCount)}
           </p>
           <p className="text-xs text-slate-500 mt-1.5 truncate">
             {materials.length} total katalog terdaftar
@@ -403,7 +403,7 @@ export function DashboardView({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 text-[11px]">
-                        <span className="font-mono text-slate-500">{item.kode_sku}</span>
+                        <span className="font-mono text-slate-500">{item.qcode}</span>
                         <span aria-hidden="true" className="text-slate-300">·</span>
                         <span
                           className={`font-semibold ${
@@ -479,7 +479,7 @@ export function DashboardView({
                       <span>{tx.party_name}</span>
                     </div>
                     <p className="text-sm font-medium text-slate-900 truncate mt-0.5">
-                      {tx.nama_material || tx.kode_sku}
+                      {tx.nama_material || tx.qcode}
                     </p>
                   </div>
 

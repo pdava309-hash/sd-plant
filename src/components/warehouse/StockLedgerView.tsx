@@ -74,7 +74,7 @@ export function StockLedgerView({
 
   const handleExport = () => {
     const prefix = selectedMaterial
-      ? `kartu-stok-${selectedMaterial.kode_sku.toLowerCase()}`
+      ? `kartu-stok-${selectedMaterial.qcode.toLowerCase()}`
       : 'laporan-mutasi-gudang';
     exportTransactionsToCSV(filtered, materials, prefix);
   };
@@ -121,7 +121,7 @@ export function StockLedgerView({
               <option value="ALL">Semua Material (Riwayat Global)</option>
               {materials.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.kode_sku} — {m.nama_material}
+                  {m.nama_material} ({m.qcode})
                 </option>
               ))}
             </select>
@@ -188,8 +188,8 @@ export function StockLedgerView({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <p className="text-xs font-mono text-slate-500">
-                {selectedMaterial.kode_sku} · {selectedMaterial.kategori} ·{' '}
-                {selectedMaterial.lokasi_rak}
+                {selectedMaterial.qcode}
+                {selectedMaterial.deskripsi ? ` · ${selectedMaterial.deskripsi}` : ''}
               </p>
               <h2 className="text-base font-bold text-slate-900 mt-0.5">
                 Kartu Stok: {selectedMaterial.nama_material}
@@ -264,7 +264,7 @@ export function StockLedgerView({
                           {tx.nama_material ?? mat?.nama_material ?? '-'}
                         </p>
                         <p className="text-[11px] font-mono text-slate-500">
-                          {tx.kode_sku ?? mat?.kode_sku}
+                          {tx.qcode ?? mat?.qcode}
                         </p>
                       </td>
                       <td className="py-2.5 px-4 whitespace-nowrap">

@@ -17,12 +17,11 @@ import {
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
-import type { Category, Material, StockHealth, UserRole } from '../../types/database';
+import type { Material, StockHealth, UserRole } from '../../types/database';
 import { formatCurrencyIDR, formatNumber, getStockHealth } from '../../lib/utils';
 
 interface MaterialsViewProps {
   materials: Material[];
-  categories: Category[];
   userRole: UserRole;
   onAddMaterial: () => void;
   onEditMaterial: (material: Material) => void;
@@ -35,7 +34,6 @@ type SortKey = 'updated' | 'name' | 'stock_asc' | 'value_desc';
 
 export function MaterialsView({
   materials,
-  categories,
   userRole,
   onAddMaterial,
   onEditMaterial,
@@ -44,7 +42,6 @@ export function MaterialsView({
   onViewLedger,
 }: MaterialsViewProps) {
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('Semua');
   const [healthFilter, setHealthFilter] = useState<'Semua' | StockHealth>('Semua');
   const [sortBy, setSortBy] = useState<SortKey>('updated');
   const [page, setPage] = useState(1);
@@ -57,13 +54,10 @@ export function MaterialsView({
     const list = materials.filter((m) => {
       if (q) {
         const hit =
-          m.kode_sku.toLowerCase().includes(q) ||
+          m.qcode.toLowerCase().includes(q) ||
           m.nama_material.toLowerCase().includes(q) ||
-          m.lokasi_rak.toLowerCase().includes(q);
+          m.deskripsi.toLowerCase().includes(q);
         if (!hit) return false;
-      }
-      if (categoryFilter !== 'Semua' && m.kategori !== categoryFilter) {
-        return false;
       }
       if (healthFilter !== 'Semua' && getStockHealth(m) !== healthFilter) {
         return false;
@@ -80,7 +74,7 @@ export function MaterialsView({
     });
 
     return list;
-  }, [materials, search, categoryFilter, healthFilter, sortBy]);
+  }, [materials, search, healthFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -127,27 +121,10 @@ export function MaterialsView({
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Cari SKU, nama material, atau lokasi rak..."
+                placeholder="Cari nama material, Qcode, atau deskripsi..."
                 className="w-full min-h-[44px] md:min-h-[38px] pl-9 pr-3 text-sm md:text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
               />
             </div>
-
-            <select
-              value={categoryFilter}
-              onChange={(e) => {
-                setCategoryFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filter kategori"
-              className="min-h-[44px] md:min-h-[38px] px-3 text-sm md:text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-blue-600"
-            >
-              <option value="Semua">Semua Kategori</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.name}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
 
             <select
               value={sortBy}
@@ -191,7 +168,7 @@ export function MaterialsView({
                 icon={<Plus className="w-4 h-4" />}
                 onClick={onAddMaterial}
               >
-                Tambah SKU
+                Tambah Material
               </Button>
             )}
           </div>
@@ -203,7 +180,7 @@ export function MaterialsView({
         {paginated.length === 0 ? (
           <EmptyState
             title="Material Tidak Ditemukan"
-            description="Ubah kata kunci pencarian atau filter kategori/status stok untuk melihat item lain."
+            description="Ubah kata kunci pencarian atau filter status stok untuk melihat item lain."
             action={
               isAdmin ? (
                 <Button size="sm" onClick={onAddMaterial} icon={<Plus className="w-4 h-4" />}>
@@ -217,8 +194,8 @@ export function MaterialsView({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
-                  <th className="py-3 px-4">Material & SKU</th>
-                  <th className="py-3 px-4">Kategori & Lokasi Rak</th>
+                  <th className="py-3 px-4">Nama Material & Qcode</th>
+                  <th className="py-3 px-4">Deskripsi Material</th>
                   <th className="py-3 px-4 text-right">Stok Saat Ini</th>
                   <th className="py-3 px-4 text-right">Stok Min</th>
                   <th className="py-3 px-4">Kondisi</th>
@@ -253,15 +230,16 @@ export function MaterialsView({
                             {mat.nama_material}
                           </p>
                           <p className="text-[11px] text-slate-500 font-mono">
-                            {mat.kode_sku}
+                            {mat.qcode}
                             {mat.status === 'Nonaktif' ? ' · Nonaktif' : ''}
                           </p>
                         </div>
                       </div>
                     </td>
                     <td className="py-2.5 px-4">
-                      <p className="font-medium text-slate-800">{mat.kategori}</p>
-                      <p className="text-[11px] font-mono text-slate-500">{mat.lokasi_rak}</p>
+                      <p className="text-slate-700 line-clamp-2 max-w-[320px]">
+                        {mat.deskripsi || '-'}
+                      </p>
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
                       {formatNumber(mat.stok_saat_ini)} {mat.satuan}
@@ -339,7 +317,7 @@ export function MaterialsView({
           <Card>
             <EmptyState
               title="Material Tidak Ditemukan"
-              description="Coba ubah filter atau kata kunci pencarian SKU."
+              description="Coba ubah filter atau kata kunci pencarian Qcode."
             />
           </Card>
         ) : (
@@ -360,14 +338,14 @@ export function MaterialsView({
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono text-slate-500">{mat.kode_sku}</span>
+                    <span className="text-[11px] font-mono text-slate-500">{mat.qcode}</span>
                     {renderHealthStatus(mat)}
                   </div>
                   <h3 className="text-sm font-semibold text-slate-900 mt-0.5 leading-snug">
                     {mat.nama_material}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {mat.kategori} · <span className="font-mono">{mat.lokasi_rak}</span>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                    {mat.deskripsi || '-'}
                   </p>
                 </div>
               </div>

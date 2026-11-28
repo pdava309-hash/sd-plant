@@ -2,35 +2,36 @@ import React, { useEffect, useState } from 'react';
 import { Upload, Package } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import type { Category, Material, MaterialStatus, MaterialUnit } from '../../types/database';
+import type { Material, MaterialStatus, MaterialUnit } from '../../types/database';
 import { warehouseService } from '../../lib/supabase/warehouseService';
 
 interface MaterialFormModalProps {
   open: boolean;
   onClose: () => void;
   editingMaterial: Material | null;
-  categories: Category[];
   onSaved: (material: Material, isEdit: boolean) => void;
   onError: (message: string) => void;
 }
 
 const UNITS: MaterialUnit[] = ['pcs', 'kg', 'liter', 'meter', 'roll', 'box', 'set', 'unit'];
 
+function generateQcode(): string {
+  return `QC-${Math.floor(1000 + Math.random() * 8999)}`;
+}
+
 export function MaterialFormModal({
   open,
   onClose,
   editingMaterial,
-  categories,
   onSaved,
   onError,
 }: MaterialFormModalProps) {
-  const [kodeSku, setKodeSku] = useState('');
+  const [qcode, setQcode] = useState('');
   const [namaMaterial, setNamaMaterial] = useState('');
-  const [kategori, setKategori] = useState('Bahan Baku');
+  const [deskripsi, setDeskripsi] = useState('');
   const [satuan, setSatuan] = useState<MaterialUnit>('pcs');
   const [stokSaatIni, setStokSaatIni] = useState('0');
   const [stokMinimum, setStokMinimum] = useState('10');
-  const [lokasiRak, setLokasiRak] = useState('ZONA-A / L01-R01');
   const [hargaSatuan, setHargaSatuan] = useState('0');
   const [status, setStatus] = useState<MaterialStatus>('Aktif');
   const [fotoMaterial, setFotoMaterial] = useState<string | null>(null);
@@ -40,29 +41,27 @@ export function MaterialFormModal({
   useEffect(() => {
     if (!open) return;
     if (editingMaterial) {
-      setKodeSku(editingMaterial.kode_sku);
+      setQcode(editingMaterial.qcode);
       setNamaMaterial(editingMaterial.nama_material);
-      setKategori(editingMaterial.kategori);
+      setDeskripsi(editingMaterial.deskripsi ?? '');
       setSatuan(editingMaterial.satuan);
       setStokSaatIni(String(editingMaterial.stok_saat_ini));
       setStokMinimum(String(editingMaterial.stok_minimum));
-      setLokasiRak(editingMaterial.lokasi_rak);
       setHargaSatuan(String(editingMaterial.harga_satuan));
       setStatus(editingMaterial.status);
       setFotoMaterial(editingMaterial.foto_material ?? null);
     } else {
-      setKodeSku(`SKU-MT-${Math.floor(1000 + Math.random() * 8999)}`);
+      setQcode(generateQcode());
       setNamaMaterial('');
-      setKategori(categories[0]?.name ?? 'Bahan Baku');
+      setDeskripsi('');
       setSatuan('pcs');
       setStokSaatIni('0');
       setStokMinimum('10');
-      setLokasiRak('ZONA-A / L01-R01');
       setHargaSatuan('0');
       setStatus('Aktif');
       setFotoMaterial(null);
     }
-  }, [open, editingMaterial, categories]);
+  }, [open, editingMaterial]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -80,8 +79,8 @@ export function MaterialFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!kodeSku.trim() || !namaMaterial.trim() || !lokasiRak.trim()) {
-      onError('Kode SKU, Nama Material, dan Lokasi Rak wajib diisi.');
+    if (!qcode.trim() || !namaMaterial.trim()) {
+      onError('Nama Material dan Qcode wajib diisi.');
       return;
     }
 
@@ -101,13 +100,12 @@ export function MaterialFormModal({
     try {
       const saved = await warehouseService.saveMaterial(
         {
-          kode_sku: kodeSku.trim().toUpperCase(),
+          qcode: qcode.trim().toUpperCase(),
           nama_material: namaMaterial.trim(),
-          kategori,
+          deskripsi: deskripsi.trim(),
           satuan,
           stok_saat_ini: parsedStock,
           stok_minimum: parsedMin,
-          lokasi_rak: lokasiRak.trim().toUpperCase(),
           harga_satuan: Number.isNaN(parsedPrice) || parsedPrice < 0 ? 0 : parsedPrice,
           foto_material: fotoMaterial,
           status,
@@ -128,7 +126,7 @@ export function MaterialFormModal({
       open={open}
       onClose={onClose}
       title={editingMaterial ? 'Edit Master Material' : 'Tambah Material Baru'}
-      subtitle="Lengkapi spesifikasi SKU, batas minimum reorder, dan lokasi rak gudang."
+      subtitle="Isi nama material, Qcode, deskripsi, dan batas minimum stok."
       maxWidth="lg"
       footer={
         <div className="flex items-center justify-end gap-2.5">
@@ -142,36 +140,6 @@ export function MaterialFormModal({
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Kode SKU (Unik)
-            </label>
-            <input
-              type="text"
-              required
-              value={kodeSku}
-              onChange={(e) => setKodeSku(e.target.value)}
-              placeholder="SKU-BB-1001"
-              className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Lokasi Rak (Zona / Lorong / Rak)
-            </label>
-            <input
-              type="text"
-              required
-              value={lokasiRak}
-              onChange={(e) => setLokasiRak(e.target.value)}
-              placeholder="ZONA-A / L01-R03"
-              className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
-            />
-          </div>
-        </div>
-
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">
             Nama Material
@@ -187,19 +155,18 @@ export function MaterialFormModal({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Kategori</label>
-            <select
-              value={kategori}
-              onChange={(e) => setKategori(e.target.value)}
-              className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          <div className="col-span-2 sm:col-span-1">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Qcode (Unik)
+            </label>
+            <input
+              type="text"
+              required
+              value={qcode}
+              onChange={(e) => setQcode(e.target.value)}
+              placeholder="QC-1001"
+              className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
+            />
           </div>
 
           <div>
@@ -217,7 +184,7 @@ export function MaterialFormModal({
             </select>
           </div>
 
-          <div className="col-span-2 sm:col-span-1">
+          <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
             <select
               value={status}
@@ -228,6 +195,19 @@ export function MaterialFormModal({
               <option value="Nonaktif">Nonaktif</option>
             </select>
           </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Deskripsi Material (Opsional)
+          </label>
+          <textarea
+            rows={2}
+            value={deskripsi}
+            onChange={(e) => setDeskripsi(e.target.value)}
+            placeholder="Contoh: Baut hex baja stainless SUS304 untuk perakitan struktur"
+            className="w-full p-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

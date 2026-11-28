@@ -16,12 +16,13 @@ import { MaterialFormModal } from './components/warehouse/MaterialFormModal';
 import { TransactionFormModal } from './components/warehouse/TransactionFormModal';
 import { StockOpnameView } from './components/warehouse/StockOpnameView';
 import { StockLedgerView } from './components/warehouse/StockLedgerView';
+import { TransactionHistoryView } from './components/warehouse/TransactionHistoryView';
+import { OutOfStockView } from './components/warehouse/OutOfStockView';
 import { ScannerModal } from './components/warehouse/ScannerModal';
 import { AuthView } from './components/warehouse/AuthView';
 import { DeploymentGuideModal } from './components/warehouse/DeploymentGuideModal';
 import type {
   AppRoute,
-  Category,
   Material,
   Profile,
   StockTransaction,
@@ -38,7 +39,6 @@ export default function App() {
   const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  const [categories, setCategories] = useState<Category[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [transactions, setTransactions] = useState<StockTransaction[]>([]);
 
@@ -75,12 +75,10 @@ export default function App() {
 
   const loadWarehouseData = useCallback(async () => {
     try {
-      const [cats, mats, txs] = await Promise.all([
-        warehouseService.fetchCategories(),
+      const [mats, txs] = await Promise.all([
         warehouseService.fetchMaterials(),
         warehouseService.fetchTransactions(),
       ]);
-      setCategories(cats);
       setMaterials(mats);
       setTransactions(txs);
     } catch (err) {
@@ -157,6 +155,11 @@ export default function App() {
     [materials]
   );
 
+  const outOfStockCount = useMemo(
+    () => materials.filter((m) => m.status === 'Aktif' && m.stok_saat_ini <= 0).length,
+    [materials]
+  );
+
   const openTransactionModal = (type: 'in' | 'out', materialId?: string) => {
     setTxModalType(type);
     setTxInitialMaterialId(materialId ?? null);
@@ -201,7 +204,7 @@ export default function App() {
       pushToast(
         'success',
         'Material Dihapus',
-        `${deletingMaterial.kode_sku} (${deletingMaterial.nama_material}) telah dihapus.`
+        `${deletingMaterial.nama_material} (${deletingMaterial.qcode}) telah dihapus.`
       );
       setDeletingMaterial(null);
     } catch (err) {
@@ -246,11 +249,11 @@ export default function App() {
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         user={user}
-        onOpenTransaction={(type) => openTransactionModal(type)}
         onOpenScanner={() => setScannerOpen(true)}
         onOpenSetupGuide={() => setSetupGuideOpen(true)}
         onSignOut={handleSignOut}
         lowStockCount={lowStockCount}
+        outOfStockCount={outOfStockCount}
       />
 
       {/* Right Main Area */}
@@ -289,7 +292,6 @@ export default function App() {
               {activeRoute === 'materials' && (
                 <MaterialsView
                   materials={materials}
-                  categories={categories}
                   userRole={user.role}
                   onAddMaterial={() => {
                     setEditingMaterial(null);
@@ -301,6 +303,35 @@ export default function App() {
                   }}
                   onDeleteMaterial={(mat) => setDeletingMaterial(mat)}
                   onQuickTransaction={(type, matId) => openTransactionModal(type, matId)}
+                  onViewLedger={handleViewMaterialLedger}
+                />
+              )}
+
+              {activeRoute === 'inbound' && (
+                <TransactionHistoryView
+                  type="in"
+                  materials={materials}
+                  transactions={transactions}
+                  onRecord={() => openTransactionModal('in')}
+                  onViewLedger={handleViewMaterialLedger}
+                />
+              )}
+
+              {activeRoute === 'outbound' && (
+                <TransactionHistoryView
+                  type="out"
+                  materials={materials}
+                  transactions={transactions}
+                  onRecord={() => openTransactionModal('out')}
+                  onViewLedger={handleViewMaterialLedger}
+                />
+              )}
+
+              {activeRoute === 'out-of-stock' && (
+                <OutOfStockView
+                  materials={materials}
+                  transactions={transactions}
+                  onRestock={(id) => openTransactionModal('in', id)}
                   onViewLedger={handleViewMaterialLedger}
                 />
               )}
@@ -371,13 +402,12 @@ export default function App() {
         open={materialModalOpen}
         onClose={() => setMaterialModalOpen(false)}
         editingMaterial={editingMaterial}
-        categories={categories}
         onSaved={async (mat, isEdit) => {
           await loadWarehouseData();
           pushToast(
             'success',
             isEdit ? 'Material Diperbarui' : 'Material Ditambahkan',
-            `${mat.kode_sku} — ${mat.nama_material}`
+            `${mat.nama_material} (${mat.qcode})`
           );
         }}
         onError={(msg) => pushToast('error', 'Gagal Menyimpan Material', msg)}
@@ -404,7 +434,7 @@ export default function App() {
         title="Hapus Master Material?"
         description={
           deletingMaterial
-            ? `Anda akan menghapus ${deletingMaterial.kode_sku} (${deletingMaterial.nama_material}). Tindakan ini tidak dapat dibatalkan.`
+            ? `Anda akan menghapus ${deletingMaterial.nama_material} (${deletingMaterial.qcode}). Tindakan ini tidak dapat dibatalkan.`
             : ''
         }
       />

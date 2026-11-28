@@ -60,9 +60,9 @@ export function StockOpnameView({
     if (!q) return activeMaterials;
     return activeMaterials.filter(
       (m) =>
-        m.kode_sku.toLowerCase().includes(q) ||
+        m.qcode.toLowerCase().includes(q) ||
         m.nama_material.toLowerCase().includes(q) ||
-        m.lokasi_rak.toLowerCase().includes(q)
+        m.deskripsi.toLowerCase().includes(q)
     );
   }, [activeMaterials, search]);
 
@@ -145,7 +145,7 @@ export function StockOpnameView({
         <Card className="lg:col-span-5 overflow-hidden">
           <CardHeader
             title="Pilih Material Audit"
-            subtitle="Cari berdasarkan kode SKU, nama, atau lokasi rak"
+            subtitle="Cari berdasarkan nama material, Qcode, atau deskripsi"
           />
           <div className="p-3 border-b border-slate-200">
             <div className="relative">
@@ -154,7 +154,7 @@ export function StockOpnameView({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari SKU atau rak..."
+                placeholder="Cari nama material atau Qcode..."
                 className="w-full min-h-[42px] md:min-h-[36px] pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-blue-600"
               />
             </div>
@@ -173,7 +173,7 @@ export function StockOpnameView({
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-mono text-slate-500">
-                      {mat.kode_sku} · {mat.lokasi_rak}
+                      {mat.qcode}
                     </p>
                     <p
                       className={`text-xs font-semibold truncate mt-0.5 ${
@@ -196,7 +196,7 @@ export function StockOpnameView({
         <Card className="lg:col-span-7 overflow-hidden">
           <CardHeader
             title="Form Penyesuaian Stok Fisik (Stock Opname)"
-            subtitle="Bandingkan stok sistem dengan hasil hitung fisik di rak"
+            subtitle="Bandingkan stok sistem dengan hasil hitung fisik di gudang"
           />
           {!selectedMaterial ? (
             <EmptyState
@@ -208,7 +208,7 @@ export function StockOpnameView({
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-mono text-slate-500">
-                    {selectedMaterial.kode_sku} · {selectedMaterial.lokasi_rak}
+                    {selectedMaterial.qcode}
                   </p>
                   <h3 className="text-sm font-semibold text-slate-900 mt-0.5">
                     {selectedMaterial.nama_material}
@@ -350,7 +350,7 @@ export function StockOpnameView({
                     <span>{tx.created_by_name}</span>
                   </div>
                   <p className="text-sm font-semibold text-slate-900 mt-0.5">
-                    {tx.nama_material} ({tx.kode_sku})
+                    {tx.nama_material} ({tx.qcode})
                   </p>
                   {tx.notes && <p className="text-xs text-slate-500 mt-0.5">{tx.notes}</p>}
                 </div>

@@ -28,6 +28,9 @@ interface HeaderProps {
 const ROUTE_TITLES: Record<AppRoute, string> = {
   dashboard: 'Dashboard Analitik',
   materials: 'Master Data Material',
+  inbound: 'Material Masuk',
+  outbound: 'Material Keluar',
+  'out-of-stock': 'Material Habis',
   opname: 'Stock Opname',
   ledger: 'Kartu Stok & Laporan',
 };
@@ -75,9 +78,9 @@ export function Header({
         .filter((m) => {
           const q = query.toLowerCase();
           return (
-            m.kode_sku.toLowerCase().includes(q) ||
+            m.qcode.toLowerCase().includes(q) ||
             m.nama_material.toLowerCase().includes(q) ||
-            m.lokasi_rak.toLowerCase().includes(q)
+            m.deskripsi.toLowerCase().includes(q)
           );
         })
         .slice(0, 6)
@@ -110,7 +113,7 @@ export function Header({
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
-            placeholder="Cari cepat SKU, nama material, atau lokasi rak... (Ctrl+K)"
+            placeholder="Cari cepat nama material, Qcode, atau deskripsi... (Ctrl+K)"
             className="w-full h-9 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-colors"
           />
         </div>
@@ -138,7 +141,7 @@ export function Header({
                           {mat.nama_material}
                         </p>
                         <p className="text-[11px] text-slate-500 font-mono truncate">
-                          {mat.kode_sku} · {mat.lokasi_rak}
+                          {mat.qcode}
                         </p>
                       </div>
                       <span className="text-xs font-mono tabular-nums font-medium text-slate-700 shrink-0">
@@ -158,8 +161,8 @@ export function Header({
         <button
           type="button"
           onClick={onOpenScanner}
-          aria-label="Scan SKU atau QR Code"
-          title="Scan SKU / QR"
+          aria-label="Scan Qcode atau QR Code"
+          title="Scan Qcode / QR"
           className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
         >
           <QrCode className="w-4 h-4" />

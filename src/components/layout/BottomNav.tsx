@@ -5,6 +5,9 @@ import {
   ClipboardCheck,
   History,
   Plus,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  PackageX,
 } from 'lucide-react';
 import type { AppRoute } from '../../types/database';
 
@@ -17,6 +20,9 @@ interface BottomNavProps {
 const MOBILE_TABS: { id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'materials', label: 'Material', icon: Boxes },
+  { id: 'inbound', label: 'Masuk', icon: ArrowDownToLine },
+  { id: 'outbound', label: 'Keluar', icon: ArrowUpFromLine },
+  { id: 'out-of-stock', label: 'Habis', icon: PackageX },
   { id: 'opname', label: 'Opname', icon: ClipboardCheck },
   { id: 'ledger', label: 'Mutasi', icon: History },
 ];
@@ -42,7 +48,7 @@ export function BottomNav({
       {/* Fixed Bottom Navigation Bar (56px height) */}
       <nav
         aria-label="Navigasi seluler"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-4 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-stretch overflow-x-auto"
       >
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -52,7 +58,7 @@ export function BottomNav({
               key={tab.id}
               type="button"
               onClick={() => onNavigate(tab.id)}
-              className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+              className={`h-full flex-1 min-w-[68px] shrink-0 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                 isActive ? 'text-blue-600 font-semibold' : 'text-slate-500 hover:text-slate-800'
               }`}
             >

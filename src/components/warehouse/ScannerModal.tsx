@@ -59,8 +59,8 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
     }
     const found = materials.find(
       (m) =>
-        m.kode_sku.toLowerCase() === trimmed ||
-        m.kode_sku.toLowerCase().includes(trimmed) ||
+        m.qcode.toLowerCase() === trimmed ||
+        m.qcode.toLowerCase().includes(trimmed) ||
         m.nama_material.toLowerCase().includes(trimmed)
     );
     setMatchedMaterial(found ?? null);
@@ -69,7 +69,7 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
   const startCamera = async () => {
     setCameraError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Browser tidak mendukung akses kamera. Gunakan input SKU manual di bawah.');
+      setCameraError('Browser tidak mendukung akses kamera. Gunakan input Qcode manual di bawah.');
       return;
     }
 
@@ -115,7 +115,7 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
       }
     } catch {
       setCameraError(
-        'Izin kamera ditolak atau kamera tidak tersedia. Gunakan pencarian SKU cepat di bawah.'
+        'Izin kamera ditolak atau kamera tidak tersedia. Gunakan pencarian Qcode cepat di bawah.'
       );
       stopCamera();
     }
@@ -127,8 +127,8 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
     <Modal
       open={open}
       onClose={onClose}
-      title="Scan Kode SKU / QR Material"
-      subtitle="Arahkan kamera HP ke label barcode rak atau ketik kode SKU secara cepat."
+      title="Scan Qcode / QR Material"
+      subtitle="Arahkan kamera HP ke label barcode material atau ketik Qcode secara cepat."
       maxWidth="md"
     >
       <div className="space-y-4">
@@ -147,7 +147,7 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
                 <QrCode className="w-6 h-6" />
               </div>
               <p className="text-xs text-slate-300 max-w-xs mx-auto leading-relaxed">
-                {cameraError || 'Aktifkan kamera belakang HP untuk memindai label QR/Barcode di rak gudang.'}
+                {cameraError || 'Aktifkan kamera belakang HP untuk memindai label QR/Barcode material.'}
               </p>
               <Button
                 variant="primary"
@@ -186,7 +186,7 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
               type="text"
               value={skuInput}
               onChange={(e) => handleLookupCode(e.target.value)}
-              placeholder="Ketik atau scan kode SKU (mis. SKU-BB-1001)..."
+              placeholder="Ketik atau scan Qcode (mis. QC-BB-1001)..."
               autoFocus
               className="w-full min-h-[44px] pl-9 pr-3 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
             />
@@ -196,17 +196,17 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
         {/* Quick Sample Tap Buttons */}
         <div>
           <p className="text-[11px] font-medium text-slate-500 mb-2">
-            Simulasi Scan Label Rak Cepat:
+            Simulasi Scan Label Cepat:
           </p>
           <div className="grid grid-cols-2 gap-2">
             {sampleMaterials.map((mat) => (
               <button
                 key={mat.id}
                 type="button"
-                onClick={() => handleLookupCode(mat.kode_sku)}
+                onClick={() => handleLookupCode(mat.qcode)}
                 className="min-h-[44px] px-3 py-2 text-left rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer"
               >
-                <p className="text-xs font-mono font-semibold text-slate-900">{mat.kode_sku}</p>
+                <p className="text-xs font-mono font-semibold text-slate-900">{mat.qcode}</p>
                 <p className="text-[11px] text-slate-500 truncate">{mat.nama_material}</p>
               </button>
             ))}
@@ -219,7 +219,7 @@ export function ScannerModal({ open, onClose, materials, onAction }: ScannerModa
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-mono font-semibold text-blue-700">
-                  {matchedMaterial.kode_sku} · {matchedMaterial.lokasi_rak}
+                  {matchedMaterial.qcode}
                 </p>
                 <h4 className="text-sm font-bold text-slate-900 mt-0.5">
                   {matchedMaterial.nama_material}

@@ -1,7 +1,6 @@
 import { getSupabaseClient, isSupabaseConfigured } from './client';
 import type {
   BatchTransactionPayload,
-  Category,
   Material,
   OpnamePayload,
   Profile,
@@ -10,20 +9,11 @@ import type {
 } from '../../types/database';
 
 const STORAGE_KEYS = {
-  MATERIALS: 'logistock_wms_materials_v1',
-  TRANSACTIONS: 'logistock_wms_transactions_v1',
-  CATEGORIES: 'logistock_wms_categories_v1',
+  MATERIALS: 'logistock_wms_materials_v2',
+  TRANSACTIONS: 'logistock_wms_transactions_v2',
   PROFILES: 'logistock_wms_profiles_v1',
   SESSION: 'logistock_wms_session_v1',
 };
-
-const SEED_CATEGORIES: Category[] = [
-  { id: 'cat-1', code: 'CAT-BB', name: 'Bahan Baku', description: 'Material utama produksi & fabrikasi' },
-  { id: 'cat-2', code: 'CAT-KM', name: 'Kemasan', description: 'Kardus, pallet, wrapping & label pengiriman' },
-  { id: 'cat-3', code: 'CAT-SP', name: 'Sparepart', description: 'Bearing, seal, belt, dan pelumas mesin' },
-  { id: 'cat-4', code: 'CAT-AK', name: 'Alat Kerja', description: 'Perkakas teknik, APD & perlengkapan gudang' },
-  { id: 'cat-5', code: 'CAT-EL', name: 'Elektrikal', description: 'Kabel, sensor, MCB & komponen panel' },
-];
 
 export const DEMO_PROFILES: Profile[] = [
   {
@@ -60,13 +50,12 @@ function daysAgoISO(days: number, hourOffset = 10): string {
 const SEED_MATERIALS: Material[] = [
   {
     id: 'mat-01',
-    kode_sku: 'SKU-BB-1001',
+    qcode: 'QC-BB-1001',
     nama_material: 'Baut Baja Hex M12 x 50mm (SUS304)',
-    kategori: 'Bahan Baku',
+    deskripsi: 'Baut hex baja stainless SUS304 ukuran M12 x 50mm untuk perakitan struktur',
     satuan: 'pcs',
     stok_saat_ini: 1450,
     stok_minimum: 500,
-    lokasi_rak: 'ZONA-A / L01-R03',
     harga_satuan: 4800,
     foto_material: '/src/assets/images/material_steel_bolts_1795842680220.jpg',
     status: 'Aktif',
@@ -75,13 +64,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-02',
-    kode_sku: 'SKU-KM-2004',
+    qcode: 'QC-KM-2004',
     nama_material: 'Kardus Packing Double Wall 60x40x40cm',
-    kategori: 'Kemasan',
+    deskripsi: 'Kardus packing double wall 60x40x40cm untuk pengiriman barang berat',
     satuan: 'pcs',
     stok_saat_ini: 85,
     stok_minimum: 150,
-    lokasi_rak: 'ZONA-C / L02-R01',
     harga_satuan: 18500,
     foto_material: '/src/assets/images/material_cardboard_boxes_1795842680562.jpg',
     status: 'Aktif',
@@ -90,13 +78,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-03',
-    kode_sku: 'SKU-SP-3012',
+    qcode: 'QC-SP-3012',
     nama_material: 'Oli Hidrolik ISO VG 46 (Jerigen 20L)',
-    kategori: 'Sparepart',
+    deskripsi: 'Oli hidrolik ISO VG 46 kemasan jerigen 20 liter untuk mesin press',
     satuan: 'liter',
     stok_saat_ini: 40,
     stok_minimum: 60,
-    lokasi_rak: 'ZONA-B / L04-R02',
     harga_satuan: 58000,
     foto_material: '/src/assets/images/material_hydraulic_oil_1795842680483.jpg',
     status: 'Aktif',
@@ -105,13 +92,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-04',
-    kode_sku: 'SKU-BB-1008',
+    qcode: 'QC-BB-1008',
     nama_material: 'Plat Besi Mild Steel 2mm (120x240cm)',
-    kategori: 'Bahan Baku',
+    deskripsi: 'Plat besi mild steel tebal 2mm ukuran 120x240cm untuk fabrikasi',
     satuan: 'pcs',
     stok_saat_ini: 64,
     stok_minimum: 25,
-    lokasi_rak: 'ZONA-A / L03-R01',
     harga_satuan: 465000,
     foto_material: null,
     status: 'Aktif',
@@ -120,13 +106,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-05',
-    kode_sku: 'SKU-KM-2011',
+    qcode: 'QC-KM-2011',
     nama_material: 'Stretch Film Wrapping 50cm x 300m',
-    kategori: 'Kemasan',
+    deskripsi: 'Stretch film lebar 50cm panjang 300m untuk wrapping pallet',
     satuan: 'roll',
     stok_saat_ini: 0,
     stok_minimum: 20,
-    lokasi_rak: 'ZONA-C / L01-R04',
     harga_satuan: 74000,
     foto_material: null,
     status: 'Aktif',
@@ -135,13 +120,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-06',
-    kode_sku: 'SKU-SP-3025',
+    qcode: 'QC-SP-3025',
     nama_material: 'Bearing SKF 6205-2RS Deep Groove',
-    kategori: 'Sparepart',
+    deskripsi: 'Bearing SKF 6205-2RS deep groove untuk perawatan mesin',
     satuan: 'pcs',
     stok_saat_ini: 112,
     stok_minimum: 40,
-    lokasi_rak: 'ZONA-B / L01-R05',
     harga_satuan: 89000,
     foto_material: null,
     status: 'Aktif',
@@ -150,13 +134,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-07',
-    kode_sku: 'SKU-EL-5002',
+    qcode: 'QC-EL-5002',
     nama_material: 'Kabel NYYHY 3x2.5mm Supreme (Roll 50m)',
-    kategori: 'Elektrikal',
+    deskripsi: 'Kabel NYYHY 3x2.5mm Supreme roll 50m untuk instalasi panel',
     satuan: 'meter',
     stok_saat_ini: 350,
     stok_minimum: 200,
-    lokasi_rak: 'ZONA-D / L01-R02',
     harga_satuan: 21500,
     foto_material: null,
     status: 'Aktif',
@@ -165,13 +148,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-08',
-    kode_sku: 'SKU-AK-4003',
+    qcode: 'QC-AK-4003',
     nama_material: 'Sarung Tangan Kerja Katun Nitril',
-    kategori: 'Alat Kerja',
+    deskripsi: 'Sarung tangan kerja katun nitril untuk APD operator',
     satuan: 'pcs',
     stok_saat_ini: 24,
     stok_minimum: 50,
-    lokasi_rak: 'ZONA-E / L02-R01',
     harga_satuan: 14500,
     foto_material: null,
     status: 'Aktif',
@@ -180,13 +162,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-09',
-    kode_sku: 'SKU-BB-1015',
+    qcode: 'QC-BB-1015',
     nama_material: 'Resin Epoxy Industri Hardener Set',
-    kategori: 'Bahan Baku',
+    deskripsi: 'Resin epoxy industri satu set dengan hardener untuk coating',
     satuan: 'kg',
     stok_saat_ini: 185,
     stok_minimum: 60,
-    lokasi_rak: 'ZONA-A / L04-R02',
     harga_satuan: 132000,
     foto_material: null,
     status: 'Aktif',
@@ -195,13 +176,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-10',
-    kode_sku: 'SKU-EL-5019',
+    qcode: 'QC-EL-5019',
     nama_material: 'MCB Schneider 3 Phase 32A C-Curve',
-    kategori: 'Elektrikal',
+    deskripsi: 'MCB Schneider 3 phase 32A C-curve untuk panel listrik',
     satuan: 'pcs',
     stok_saat_ini: 18,
     stok_minimum: 15,
-    lokasi_rak: 'ZONA-D / L02-R03',
     harga_satuan: 245000,
     foto_material: null,
     status: 'Aktif',
@@ -210,13 +190,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-11',
-    kode_sku: 'SKU-KM-2019',
+    qcode: 'QC-KM-2019',
     nama_material: 'Lakban Bening Opp Tape 48mm x 90y',
-    kategori: 'Kemasan',
+    deskripsi: 'Lakban bening OPP 48mm x 90 yard untuk packing',
     satuan: 'box',
     stok_saat_ini: 32,
     stok_minimum: 12,
-    lokasi_rak: 'ZONA-C / L01-R02',
     harga_satuan: 390000,
     foto_material: null,
     status: 'Aktif',
@@ -225,13 +204,12 @@ const SEED_MATERIALS: Material[] = [
   },
   {
     id: 'mat-12',
-    kode_sku: 'SKU-AK-4010',
+    qcode: 'QC-AK-4010',
     nama_material: 'Helm Proyek Safety MSA V-Gard Putih',
-    kategori: 'Alat Kerja',
+    deskripsi: 'Helm proyek safety MSA V-Gard warna putih',
     satuan: 'pcs',
     stok_saat_ini: 28,
     stok_minimum: 10,
-    lokasi_rak: 'ZONA-E / L01-R01',
     harga_satuan: 115000,
     foto_material: null,
     status: 'Nonaktif',
@@ -244,7 +222,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-01',
     material_id: 'mat-01',
-    kode_sku: 'SKU-BB-1001',
+    qcode: 'QC-BB-1001',
     nama_material: 'Baut Baja Hex M12 x 50mm (SUS304)',
     satuan: 'pcs',
     transaction_type: 'in',
@@ -262,7 +240,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-02',
     material_id: 'mat-03',
-    kode_sku: 'SKU-SP-3012',
+    qcode: 'QC-SP-3012',
     nama_material: 'Oli Hidrolik ISO VG 46 (Jerigen 20L)',
     satuan: 'liter',
     transaction_type: 'out',
@@ -280,7 +258,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-03',
     material_id: 'mat-02',
-    kode_sku: 'SKU-KM-2004',
+    qcode: 'QC-KM-2004',
     nama_material: 'Kardus Packing Double Wall 60x40x40cm',
     satuan: 'pcs',
     transaction_type: 'out',
@@ -298,7 +276,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-04',
     material_id: 'mat-05',
-    kode_sku: 'SKU-KM-2011',
+    qcode: 'QC-KM-2011',
     nama_material: 'Stretch Film Wrapping 50cm x 300m',
     satuan: 'roll',
     transaction_type: 'out',
@@ -316,7 +294,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-05',
     material_id: 'mat-08',
-    kode_sku: 'SKU-AK-4003',
+    qcode: 'QC-AK-4003',
     nama_material: 'Sarung Tangan Kerja Katun Nitril',
     satuan: 'pcs',
     transaction_type: 'adjustment',
@@ -335,7 +313,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-06',
     material_id: 'mat-04',
-    kode_sku: 'SKU-BB-1008',
+    qcode: 'QC-BB-1008',
     nama_material: 'Plat Besi Mild Steel 2mm (120x240cm)',
     satuan: 'pcs',
     transaction_type: 'in',
@@ -353,7 +331,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-07',
     material_id: 'mat-09',
-    kode_sku: 'SKU-BB-1015',
+    qcode: 'QC-BB-1015',
     nama_material: 'Resin Epoxy Industri Hardener Set',
     satuan: 'kg',
     transaction_type: 'out',
@@ -371,7 +349,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-08',
     material_id: 'mat-06',
-    kode_sku: 'SKU-SP-3025',
+    qcode: 'QC-SP-3025',
     nama_material: 'Bearing SKF 6205-2RS Deep Groove',
     satuan: 'pcs',
     transaction_type: 'in',
@@ -389,7 +367,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-09',
     material_id: 'mat-07',
-    kode_sku: 'SKU-EL-5002',
+    qcode: 'QC-EL-5002',
     nama_material: 'Kabel NYYHY 3x2.5mm Supreme (Roll 50m)',
     satuan: 'meter',
     transaction_type: 'out',
@@ -407,7 +385,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-10',
     material_id: 'mat-11',
-    kode_sku: 'SKU-KM-2019',
+    qcode: 'QC-KM-2019',
     nama_material: 'Lakban Bening Opp Tape 48mm x 90y',
     satuan: 'box',
     transaction_type: 'in',
@@ -425,7 +403,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-11',
     material_id: 'mat-01',
-    kode_sku: 'SKU-BB-1001',
+    qcode: 'QC-BB-1001',
     nama_material: 'Baut Baja Hex M12 x 50mm (SUS304)',
     satuan: 'pcs',
     transaction_type: 'out',
@@ -443,7 +421,7 @@ const SEED_TRANSACTIONS: StockTransaction[] = [
   {
     id: 'tx-12',
     material_id: 'mat-10',
-    kode_sku: 'SKU-EL-5019',
+    qcode: 'QC-EL-5019',
     nama_material: 'MCB Schneider 3 Phase 32A C-Curve',
     satuan: 'pcs',
     transaction_type: 'in',
@@ -600,15 +578,6 @@ export const warehouseService = {
     localStorage.removeItem(STORAGE_KEYS.SESSION);
   },
 
-  async fetchCategories(): Promise<Category[]> {
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      const { data, error } = await supabase.from('categories').select('*').order('name');
-      if (!error && data) return data as Category[];
-    }
-    return readStore<Category[]>(STORAGE_KEYS.CATEGORIES, SEED_CATEGORIES);
-  },
-
   async fetchMaterials(): Promise<Material[]> {
     const supabase = getSupabaseClient();
     if (supabase) {
@@ -627,7 +596,7 @@ export const warehouseService = {
     if (supabase) {
       const { data, error } = await supabase
         .from('stock_transactions')
-        .select('*, materials(kode_sku, nama_material, satuan)')
+        .select('*, materials(qcode, nama_material, satuan)')
         .order('transaction_date', { ascending: false })
         .limit(500);
       if (error) throw new Error(error.message);
@@ -635,7 +604,7 @@ export const warehouseService = {
         const mat = row.materials as Record<string, unknown> | undefined;
         return {
           ...(row as unknown as StockTransaction),
-          kode_sku: (mat?.kode_sku as string) ?? undefined,
+          qcode: (mat?.qcode as string) ?? undefined,
           nama_material: (mat?.nama_material as string) ?? undefined,
           satuan: (mat?.satuan as Material['satuan']) ?? undefined,
         };
@@ -671,12 +640,12 @@ export const warehouseService = {
     }
 
     const materials = readStore<Material[]>(STORAGE_KEYS.MATERIALS, SEED_MATERIALS);
-    const normalizedSku = payload.kode_sku.trim().toUpperCase();
+    const normalizedQcode = payload.qcode.trim().toUpperCase();
     const duplicate = materials.find(
-      (m) => m.kode_sku.toUpperCase() === normalizedSku && m.id !== editingId
+      (m) => m.qcode.toUpperCase() === normalizedQcode && m.id !== editingId
     );
     if (duplicate) {
-      throw new Error(`Kode SKU ${normalizedSku} sudah digunakan oleh "${duplicate.nama_material}".`);
+      throw new Error(`Qcode ${normalizedQcode} sudah digunakan oleh "${duplicate.nama_material}".`);
     }
 
     const now = new Date().toISOString();
@@ -687,7 +656,7 @@ export const warehouseService = {
           updatedMat = {
             ...m,
             ...payload,
-            kode_sku: normalizedSku,
+            qcode: normalizedQcode,
             updated_at: now,
           };
           return updatedMat;
@@ -702,7 +671,7 @@ export const warehouseService = {
     const created: Material = {
       ...payload,
       id: `mat-${Date.now()}`,
-      kode_sku: normalizedSku,
+      qcode: normalizedQcode,
       created_at: now,
       updated_at: now,
     };
@@ -773,15 +742,15 @@ export const warehouseService = {
       const mat = materials.find((m) => m.id === item.material_id);
       if (!mat) throw new Error('Material yang dipilih tidak ditemukan.');
       if (mat.status !== 'Aktif') {
-        throw new Error(`Material ${mat.kode_sku} berstatus Nonaktif.`);
+        throw new Error(`Material ${mat.qcode} berstatus Nonaktif.`);
       }
       if (item.quantity <= 0) {
-        throw new Error(`Jumlah untuk ${mat.kode_sku} harus lebih dari 0.`);
+        throw new Error(`Jumlah untuk ${mat.qcode} harus lebih dari 0.`);
       }
       const available = workingStockMap.get(mat.id) ?? 0;
       if (payload.transaction_type === 'out' && item.quantity > available) {
         throw new Error(
-          `Stok tidak mencukupi untuk ${mat.kode_sku} (${mat.nama_material}). Diminta: ${item.quantity} ${mat.satuan}, Tersedia: ${available} ${mat.satuan}.`
+          `Stok tidak mencukupi untuk ${mat.qcode} (${mat.nama_material}). Diminta: ${item.quantity} ${mat.satuan}, Tersedia: ${available} ${mat.satuan}.`
         );
       }
       const nextQty =
@@ -806,7 +775,7 @@ export const warehouseService = {
       newTxs.push({
         id: `tx-${Date.now()}-${idx}`,
         material_id: mat.id,
-        kode_sku: mat.kode_sku,
+        qcode: mat.qcode,
         nama_material: mat.nama_material,
         satuan: mat.satuan,
         transaction_type: payload.transaction_type,
@@ -871,7 +840,7 @@ export const warehouseService = {
     const tx: StockTransaction = {
       id: `tx-opn-${Date.now()}`,
       material_id: mat.id,
-      kode_sku: mat.kode_sku,
+      qcode: mat.qcode,
       nama_material: mat.nama_material,
       satuan: mat.satuan,
       transaction_type: 'adjustment',
@@ -916,7 +885,6 @@ export const warehouseService = {
   },
 
   resetLocalDemoData(): void {
-    writeStore(STORAGE_KEYS.CATEGORIES, SEED_CATEGORIES);
     writeStore(STORAGE_KEYS.MATERIALS, SEED_MATERIALS);
     writeStore(STORAGE_KEYS.TRANSACTIONS, SEED_TRANSACTIONS);
     writeStore(STORAGE_KEYS.PROFILES, DEMO_PROFILES);

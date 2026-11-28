@@ -61,9 +61,9 @@ export function TransactionFormModal({
     if (!q) return activeMaterials;
     return activeMaterials.filter(
       (m) =>
-        m.kode_sku.toLowerCase().includes(q) ||
+        m.qcode.toLowerCase().includes(q) ||
         m.nama_material.toLowerCase().includes(q) ||
-        m.lokasi_rak.toLowerCase().includes(q)
+        m.deskripsi.toLowerCase().includes(q)
     );
   }, [activeMaterials, matSearch]);
 
@@ -111,7 +111,7 @@ export function TransactionFormModal({
     setRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
   };
 
-  // Hitung total keluar per material untuk validasi multi-baris SKU yang sama
+  // Hitung total keluar per material untuk validasi multi-baris material yang sama
   const validationErrors = useMemo(() => {
     const errors: Record<string, string> = {};
     const outTotals = new Map<string, number>();
@@ -297,7 +297,7 @@ export function TransactionFormModal({
               type="search"
               value={matSearch}
               onChange={(e) => setMatSearch(e.target.value)}
-              placeholder="Saring daftar SKU / nama material..."
+              placeholder="Saring daftar nama material / Qcode..."
               className="flex-1 min-h-[40px] px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-blue-600"
             />
             <Button
@@ -306,7 +306,7 @@ export function TransactionFormModal({
               onClick={onRequestScanner}
               icon={<QrCode className="w-4 h-4" />}
             >
-              Scan SKU
+              Scan Qcode
             </Button>
           </div>
           <Button
@@ -349,8 +349,8 @@ export function TransactionFormModal({
                         : filteredMaterials
                       ).map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.kode_sku} — {m.nama_material} (Stok: {formatNumber(m.stok_saat_ini)}{' '}
-                          {m.satuan})
+                          {m.nama_material} ({m.qcode}) — Stok: {formatNumber(m.stok_saat_ini)}{' '}
+                          {m.satuan}
                         </option>
                       ))}
                     </select>
@@ -387,7 +387,7 @@ export function TransactionFormModal({
 
                 {selectedMat && (
                   <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span className="font-mono">Rak: {selectedMat.lokasi_rak}</span>
+                    <span className="truncate">{selectedMat.deskripsi}</span>
                     <span className="font-mono tabular-nums">
                       Stok saat ini: <strong>{formatNumber(selectedMat.stok_saat_ini)}</strong>{' '}
                       {selectedMat.satuan}

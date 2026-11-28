@@ -9,6 +9,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   QrCode,
+  PackageX,
   Database,
   LogOut,
   Warehouse,
@@ -21,16 +22,19 @@ interface SidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   user: Profile;
-  onOpenTransaction: (type: 'in' | 'out') => void;
   onOpenScanner: () => void;
   onOpenSetupGuide: () => void;
   onSignOut: () => void;
   lowStockCount: number;
+  outOfStockCount: number;
 }
 
 const NAV_ITEMS: { id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'materials', label: 'Master Material', icon: Boxes },
+  { id: 'inbound', label: 'Material Masuk', icon: ArrowDownToLine },
+  { id: 'outbound', label: 'Material Keluar', icon: ArrowUpFromLine },
+  { id: 'out-of-stock', label: 'Material Habis', icon: PackageX },
   { id: 'opname', label: 'Stock Opname', icon: ClipboardCheck },
   { id: 'ledger', label: 'Kartu Stok', icon: History },
 ];
@@ -41,11 +45,11 @@ export function Sidebar({
   collapsed,
   onToggleCollapse,
   user,
-  onOpenTransaction,
   onOpenScanner,
   onOpenSetupGuide,
   onSignOut,
   lowStockCount,
+  outOfStockCount,
 }: SidebarProps) {
   return (
     <aside
@@ -109,6 +113,11 @@ export function Sidebar({
                   {lowStockCount}
                 </span>
               )}
+              {!collapsed && item.id === 'out-of-stock' && outOfStockCount > 0 && (
+                <span className="text-xs font-mono tabular-nums text-red-300">
+                  {outOfStockCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -117,36 +126,18 @@ export function Sidebar({
         <div className="pt-5">
           {!collapsed && (
             <p className="px-3 pb-1.5 text-[11px] font-medium text-slate-400">
-              Transaksi Cepat
+              Alat Bantu
             </p>
           )}
           <div className="space-y-1">
             <button
               type="button"
-              onClick={() => onOpenTransaction('in')}
-              title={collapsed ? 'Barang Masuk' : undefined}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-300 hover:bg-slate-800/80 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <ArrowDownToLine className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>Barang Masuk</span>}
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenTransaction('out')}
-              title={collapsed ? 'Barang Keluar' : undefined}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-amber-300 hover:bg-slate-800/80 hover:text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <ArrowUpFromLine className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>Barang Keluar</span>}
-            </button>
-            <button
-              type="button"
               onClick={onOpenScanner}
-              title={collapsed ? 'Scan SKU / QR' : undefined}
+              title={collapsed ? 'Scan Qcode / QR' : undefined}
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
             >
               <QrCode className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>Scan SKU / QR</span>}
+              {!collapsed && <span>Scan Qcode / QR</span>}
             </button>
           </div>
         </div>
