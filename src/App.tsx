@@ -18,6 +18,8 @@ import { StockOpnameView } from './components/warehouse/StockOpnameView';
 import { StockLedgerView } from './components/warehouse/StockLedgerView';
 import { TransactionHistoryView } from './components/warehouse/TransactionHistoryView';
 import { OutOfStockView } from './components/warehouse/OutOfStockView';
+import { MaterialInboundFormModal } from './components/warehouse/MaterialInboundFormModal';
+import { TransactionTypeChooserModal } from './components/warehouse/TransactionTypeChooserModal';
 import { ScannerModal } from './components/warehouse/ScannerModal';
 import { AuthView } from './components/warehouse/AuthView';
 import { DeploymentGuideModal } from './components/warehouse/DeploymentGuideModal';
@@ -48,7 +50,7 @@ export default function App() {
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [txModalType, setTxModalType] = useState<'in' | 'out'>('in');
   const [txInitialMaterialId, setTxInitialMaterialId] = useState<string | null>(null);
-  const [txModalLocked, setTxModalLocked] = useState(false);
+  const [txChooserOpen, setTxChooserOpen] = useState(false);
 
   const [materialModalOpen, setMaterialModalOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null);
@@ -161,14 +163,8 @@ export default function App() {
     [materials]
   );
 
-  // locked = true: form hanya untuk satu jenis (masuk ATAU keluar), tanpa tombol pindah jenis
-  const openTransactionModal = (
-    type: 'in' | 'out',
-    materialId?: string,
-    locked = false
-  ) => {
+  const openTransactionModal = (type: 'in' | 'out', materialId?: string) => {
     setTxModalType(type);
-    setTxModalLocked(locked);
     setTxInitialMaterialId(materialId ?? null);
     setTxModalOpen(true);
   };
@@ -176,6 +172,13 @@ export default function App() {
   const handleViewMaterialLedger = (materialId: string) => {
     setLedgerMaterialId(materialId);
     setActiveRoute('ledger');
+  };
+
+  const handleChooseTransaction = (type: 'in' | 'out') => {
+    setTxChooserOpen(false);
+    setLedgerMaterialId(null);
+    setActiveRoute(type === 'in' ? 'inbound' : 'outbound');
+    openTransactionModal(type);
   };
 
   const handleSwitchDemoRole = async (role: UserRole) => {
@@ -273,7 +276,7 @@ export default function App() {
             handleViewMaterialLedger(mat.id);
           }}
           onOpenScanner={() => setScannerOpen(true)}
-          onOpenTransaction={(type) => openTransactionModal(type)}
+          onOpenTransaction={() => setTxChooserOpen(true)}
           onSwitchDemoRole={handleSwitchDemoRole}
           onOpenSetupGuide={() => setSetupGuideOpen(true)}
           onSignOut={handleSignOut}
@@ -289,8 +292,8 @@ export default function App() {
                   materials={materials}
                   transactions={transactions}
                   onNavigate={setActiveRoute}
-                  onRestockMaterial={(id) => openTransactionModal('in', id, true)}
-                  onOpenTransaction={(type) => openTransactionModal(type, undefined, true)}
+                  onRestockMaterial={(id) => openTransactionModal('in', id)}
+                  onOpenTransaction={(type) => openTransactionModal(type)}
                   onOpenScanner={() => setScannerOpen(true)}
                   onViewMaterialLedger={handleViewMaterialLedger}
                 />
@@ -309,7 +312,7 @@ export default function App() {
                     setMaterialModalOpen(true);
                   }}
                   onDeleteMaterial={(mat) => setDeletingMaterial(mat)}
-                  onQuickTransaction={(type, matId) => openTransactionModal(type, matId, true)}
+                  onQuickTransaction={(type, matId) => openTransactionModal(type, matId)}
                   onViewLedger={handleViewMaterialLedger}
                 />
               )}
@@ -319,7 +322,7 @@ export default function App() {
                   type="in"
                   materials={materials}
                   transactions={transactions}
-                  onRecord={() => openTransactionModal('in', undefined, true)}
+                  onRecord={() => openTransactionModal('in')}
                   onViewLedger={handleViewMaterialLedger}
                 />
               )}
@@ -329,7 +332,7 @@ export default function App() {
                   type="out"
                   materials={materials}
                   transactions={transactions}
-                  onRecord={() => openTransactionModal('out', undefined, true)}
+                  onRecord={() => openTransactionModal('out')}
                   onViewLedger={handleViewMaterialLedger}
                 />
               )}
@@ -338,7 +341,7 @@ export default function App() {
                 <OutOfStockView
                   materials={materials}
                   transactions={transactions}
-                  onRestock={(id) => openTransactionModal('in', id, true)}
+                  onRestock={(id) => openTransactionModal('in', id)}
                   onViewLedger={handleViewMaterialLedger}
                 />
               )}
@@ -379,16 +382,39 @@ export default function App() {
           if (route !== 'ledger') setLedgerMaterialId(null);
           setActiveRoute(route);
         }}
-        onOpenQuickTransaction={() => openTransactionModal('in')}
+        onOpenQuickTransaction={() => setTxChooserOpen(true)}
       />
 
       {/* Modals */}
+      <TransactionTypeChooserModal
+        open={txChooserOpen}
+        onClose={() => setTxChooserOpen(false)}
+        onChoose={handleChooseTransaction}
+      />
+
+      <MaterialInboundFormModal
+        open={txModalOpen && txModalType === 'in'}
+        onClose={() => setTxModalOpen(false)}
+        initialMaterialId={txInitialMaterialId}
+        materials={materials}
+        user={user}
+        onRequestScanner={() => {
+          setTxModalOpen(false);
+          setScannerOpen(true);
+        }}
+        onSuccess={async (message) => {
+          await loadWarehouseData();
+          pushToast('success', 'Material Masuk Tercatat', message);
+        }}
+        onError={(msg) => pushToast('error', 'Transaksi Ditolak', msg)}
+      />
+
       <TransactionFormModal
-        open={txModalOpen}
+        open={txModalOpen && txModalType === 'out'}
         onClose={() => setTxModalOpen(false)}
         initialType={txModalType}
         initialMaterialId={txInitialMaterialId}
-        lockType={txModalLocked}
+        lockType
         materials={materials}
         user={user}
         onRequestScanner={() => {
@@ -399,7 +425,7 @@ export default function App() {
           await loadWarehouseData();
           pushToast(
             'success',
-            type === 'in' ? 'Barang Masuk Tercatat' : 'Barang Keluar Tercatat',
+            type === 'in' ? 'Material Masuk Tercatat' : 'Material Keluar Tercatat',
             `${count} baris material berhasil diperbarui secara atomik.`
           );
         }}
@@ -429,7 +455,7 @@ export default function App() {
           if (action === 'ledger') {
             handleViewMaterialLedger(matId);
           } else {
-            openTransactionModal(action, matId, true);
+            openTransactionModal(action, matId);
           }
         }}
       />

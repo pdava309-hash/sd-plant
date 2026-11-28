@@ -38,11 +38,11 @@ export function BottomNav({
       <button
         type="button"
         onClick={onOpenQuickTransaction}
-        aria-label="Catat Barang Masuk atau Keluar"
+        aria-label="Catat Transaksi"
         className="md:hidden fixed right-4 bottom-20 z-40 h-12 px-4 rounded-full bg-blue-600 text-white shadow-lg shadow-blue-900/25 flex items-center gap-2 text-xs font-semibold active:scale-95 transition-transform cursor-pointer"
       >
         <Plus className="w-5 h-5" />
-        <span>Catat Masuk/Keluar</span>
+        <span>Catat Transaksi</span>
       </button>
 
       {/* Fixed Bottom Navigation Bar (56px height) */}

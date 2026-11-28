@@ -29,7 +29,7 @@ const CONFIG = {
     title: 'Riwayat Material Masuk',
     recordLabel: 'Catat Material Masuk',
     partyLabel: 'Supplier / Sumber',
-    searchPlaceholder: 'Cari nama material, Qcode, no. surat jalan, atau supplier...',
+    searchPlaceholder: 'Cari nama material, Qcode, atau no. dokumen...',
     emptyTitle: 'Belum Ada Material Masuk',
     emptyDescription: 'Catat penerimaan material pertama untuk melihat riwayatnya di sini.',
     exportPrefix: 'riwayat-material-masuk',
@@ -238,7 +238,11 @@ export function TransactionHistoryView({
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
                   <th className="py-3 px-4">Waktu & Referensi</th>
                   <th className="py-3 px-4">Nama Material & Qcode</th>
-                  <th className="py-3 px-4">{cfg.partyLabel}</th>
+                  {type === 'in' ? (
+                    <th className="py-3 px-4 text-right">Saldo Awal</th>
+                  ) : (
+                    <th className="py-3 px-4">{cfg.partyLabel}</th>
+                  )}
                   <th className="py-3 px-4 text-right">Jumlah</th>
                   <th className="py-3 px-4 text-right">Saldo Akhir</th>
                   <th className="py-3 px-4">Petugas</th>
@@ -268,14 +272,20 @@ export function TransactionHistoryView({
                           {tx.qcode ?? mat?.qcode}
                         </p>
                       </td>
-                      <td className="py-2.5 px-4">
-                        <p className="text-slate-800 truncate max-w-[200px]">{tx.party_name}</p>
-                        {tx.notes && (
-                          <p className="text-[11px] text-slate-500 truncate max-w-[200px]">
-                            {tx.notes}
-                          </p>
-                        )}
-                      </td>
+                      {type === 'in' ? (
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                          {formatNumber(tx.balance_before)} {unit}
+                        </td>
+                      ) : (
+                        <td className="py-2.5 px-4">
+                          <p className="text-slate-800 truncate max-w-[200px]">{tx.party_name}</p>
+                          {tx.notes && (
+                            <p className="text-[11px] text-slate-500 truncate max-w-[200px]">
+                              {tx.notes}
+                            </p>
+                          )}
+                        </td>
+                      )}
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
                         {renderQty(tx, unit)}
                       </td>
@@ -335,7 +345,7 @@ export function TransactionHistoryView({
                   </p>
                   <p className="text-[11px] font-mono text-slate-500">{tx.qcode ?? mat?.qcode}</p>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    {tx.party_name} · {tx.created_by_name}
+                    {type === 'in' ? tx.created_by_name : `${tx.party_name} · ${tx.created_by_name}`}
                   </p>
                   <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
                     <span className="font-mono tabular-nums text-slate-500">
