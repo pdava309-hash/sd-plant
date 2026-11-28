@@ -16,6 +16,12 @@ import {
   formatNumber,
 } from '../../lib/utils';
 
+/** Nama pengambil yang disimpan di notes dengan format "Pengambil: Nama". */
+function getTaker(notes?: string | null): string {
+  const m = (notes ?? '').match(/^Pengambil:\s*(.+)$/);
+  return m ? m[1].trim() : '';
+}
+
 /** Tanggal (YYYY-MM-DD) menurut zona waktu lokal, bukan UTC. */
 function toLocalDay(iso: string): string {
   const d = new Date(iso);
@@ -35,6 +41,7 @@ const CONFIG = {
   in: {
     title: 'Riwayat Material Masuk',
     recordLabel: 'Catat Material Masuk',
+    recordShort: 'Catat Masuk',
     partyLabel: 'Supplier / Sumber',
     searchPlaceholder: 'Cari nama material, Qcode, atau no. dokumen...',
     emptyTitle: 'Belum Ada Material Masuk',
@@ -48,8 +55,9 @@ const CONFIG = {
   out: {
     title: 'Riwayat Material Keluar',
     recordLabel: 'Catat Material Keluar',
-    partyLabel: 'Tujuan / Divisi',
-    searchPlaceholder: 'Cari nama material, Qcode, no. permintaan, atau tujuan...',
+    recordShort: 'Catat Keluar',
+    partyLabel: 'Area Penggunaan',
+    searchPlaceholder: 'Cari material, Qcode, no. dokumen, area, atau pengambil...',
     emptyTitle: 'Belum Ada Material Keluar',
     emptyDescription: 'Catat pengeluaran material pertama untuk melihat riwayatnya di sini.',
     exportPrefix: 'riwayat-material-keluar',
@@ -86,7 +94,8 @@ export function TransactionHistoryView({
             (tx.nama_material ?? '').toLowerCase().includes(q) ||
             (tx.qcode ?? '').toLowerCase().includes(q) ||
             tx.reference_no.toLowerCase().includes(q) ||
-            tx.party_name.toLowerCase().includes(q);
+            tx.party_name.toLowerCase().includes(q) ||
+            (tx.notes ?? '').toLowerCase().includes(q);
           if (!hit) return false;
         }
         const day = toLocalDay(tx.transaction_date);
@@ -151,8 +160,8 @@ export function TransactionHistoryView({
 
       {/* Toolbar */}
       <Card className="p-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div className="md:col-span-5">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex-1 min-w-[220px]">
             <label className="block text-[11px] font-medium text-slate-500 mb-1">
               Cari Transaksi
             </label>
@@ -168,7 +177,7 @@ export function TransactionHistoryView({
             </div>
           </div>
 
-          <div className="md:col-span-2">
+          <div className="w-[calc(50%-6px)] sm:w-[150px]">
             <label className="block text-[11px] font-medium text-slate-500 mb-1">
               Dari Tanggal
             </label>
@@ -180,7 +189,7 @@ export function TransactionHistoryView({
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="w-[calc(50%-6px)] sm:w-[150px]">
             <label className="block text-[11px] font-medium text-slate-500 mb-1">
               Sampai Tanggal
             </label>
@@ -192,10 +201,11 @@ export function TransactionHistoryView({
             />
           </div>
 
-          <div className="md:col-span-3 flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <Button
               variant="secondary"
               size="md"
+              className="flex-1 sm:flex-none whitespace-nowrap"
               disabled={filtered.length === 0}
               onClick={handleExport}
               icon={<Download className="w-4 h-4" />}
@@ -205,11 +215,11 @@ export function TransactionHistoryView({
             <Button
               variant={cfg.buttonVariant}
               size="md"
-              className="flex-1"
+              className="flex-1 sm:flex-none whitespace-nowrap"
               onClick={onRecord}
               icon={<Plus className="w-4 h-4" />}
             >
-              {cfg.recordLabel}
+              {cfg.recordShort}
             </Button>
           </div>
         </div>
@@ -249,7 +259,10 @@ export function TransactionHistoryView({
                   {type === 'in' ? (
                     <th className="py-3 px-4 text-right">Saldo Awal</th>
                   ) : (
-                    <th className="py-3 px-4">{cfg.partyLabel}</th>
+                    <>
+                      <th className="py-3 px-4">{cfg.partyLabel}</th>
+                      <th className="py-3 px-4">Pengambil</th>
+                    </>
                   )}
                   <th className="py-3 px-4 text-right">Jumlah</th>
                   <th className="py-3 px-4 text-right">Saldo Akhir</th>
@@ -285,14 +298,19 @@ export function TransactionHistoryView({
                           {formatNumber(tx.balance_before)} {unit}
                         </td>
                       ) : (
-                        <td className="py-2.5 px-4">
-                          <p className="text-slate-800 truncate max-w-[200px]">{tx.party_name}</p>
-                          {tx.notes && (
-                            <p className="text-[11px] text-slate-500 truncate max-w-[200px]">
-                              {tx.notes}
-                            </p>
-                          )}
-                        </td>
+                        <>
+                          <td className="py-2.5 px-4">
+                            <p className="text-slate-800 truncate max-w-[200px]">{tx.party_name}</p>
+                            {tx.notes && !getTaker(tx.notes) && (
+                              <p className="text-[11px] text-slate-500 truncate max-w-[200px]">
+                                {tx.notes}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-800 whitespace-nowrap">
+                            {getTaker(tx.notes) || '-'}
+                          </td>
+                        </>
                       )}
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
                         {renderQty(tx, unit)}
@@ -353,7 +371,9 @@ export function TransactionHistoryView({
                   </p>
                   <p className="text-[11px] font-mono text-slate-500">{tx.qcode ?? mat?.qcode}</p>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    {type === 'in' ? tx.created_by_name : `${tx.party_name} · ${tx.created_by_name}`}
+                    {type === 'in'
+                      ? tx.created_by_name
+                      : `${tx.party_name}${getTaker(tx.notes) ? ` · ${getTaker(tx.notes)}` : ''}`}
                   </p>
                   <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
                     <span className="font-mono tabular-nums text-slate-500">
