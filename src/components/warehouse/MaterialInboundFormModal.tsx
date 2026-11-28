@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { QrCode, Sparkles } from 'lucide-react';
+import { QrCode } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import type { Material, MaterialUnit, Profile } from '../../types/database';
@@ -32,10 +32,11 @@ function addStock(current: number, added: number): number {
   return Math.round((current + added) * 1_000_000) / 1_000_000;
 }
 
-const INPUT_CLASS =
-  'w-full min-h-[44px] md:min-h-[38px] px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600';
-const READONLY_CLASS =
-  'w-full min-h-[44px] md:min-h-[38px] px-3 text-sm bg-slate-100 text-slate-700 border border-slate-200 rounded-lg cursor-not-allowed focus:outline-none';
+const FIELD =
+  'w-full min-h-[44px] md:min-h-[36px] px-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/10 disabled:bg-slate-50';
+const LOCKED =
+  'w-full min-h-[44px] md:min-h-[36px] px-3 text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none';
+const LABEL = 'block text-[11px] font-medium text-slate-500 mb-1';
 
 export function MaterialInboundFormModal({
   open,
@@ -58,22 +59,21 @@ export function MaterialInboundFormModal({
   const [referenceNo, setReferenceNo] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const qtyRef = useRef<HTMLInputElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
 
   const activeMaterials = useMemo(
     () => materials.filter((m) => m.status === 'Aktif'),
     [materials]
   );
 
-  /** Material yang sudah terdaftar (cocok persis dengan Qcode atau nama). */
+  /** Material terdaftar (cocok persis dengan Qcode atau nama). */
   const selected = useMemo(
     () => activeMaterials.find((m) => m.id === selectedId) ?? null,
     [activeMaterials, selectedId]
   );
 
   const trimmedQuery = query.trim();
-  /** Qcode belum terdaftar → material baru, user mengisi nama & deskripsi. */
-  const isNew = trimmedQuery.length > 0 && !selected;
+  /** Tidak cocok dengan material terdaftar → nama & deskripsi diisi manual. */
+  const isNew = !selected;
 
   const suggestions = useMemo(() => {
     const q = trimmedQuery.toLowerCase();
@@ -106,12 +106,16 @@ export function MaterialInboundFormModal({
 
   const parsedQty = Number(qty);
   const qtyValid = qty.trim() !== '' && Number.isFinite(parsedQty) && parsedQty > 0;
-  const currentStock = selected ? selected.stok_saat_ini : isNew ? 0 : null;
-  const totalActual = currentStock !== null ? addStock(currentStock, qtyValid ? parsedQty : 0) : null;
-  const unit = selected?.satuan ?? (isNew ? newUnit : '');
+  const unit: string = selected?.satuan ?? newUnit;
+  const currentStock = selected ? selected.stok_saat_ini : trimmedQuery ? 0 : null;
+  const totalActual =
+    currentStock !== null ? addStock(currentStock, qtyValid ? parsedQty : 0) : null;
 
-  const newMaterialReady = isNew && newName.trim().length > 0;
-  const canSubmit = (Boolean(selected) || newMaterialReady) && qtyValid && Boolean(txDate);
+  const canSubmit =
+    trimmedQuery.length > 0 &&
+    (Boolean(selected) || newName.trim().length > 0) &&
+    qtyValid &&
+    Boolean(txDate);
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
@@ -212,14 +216,14 @@ export function MaterialInboundFormModal({
       open={open}
       onClose={onClose}
       title="Catat Material Masuk"
-      subtitle="Isi Qcode, nama material, dan deskripsi. Qcode yang sudah terdaftar terisi otomatis."
-      maxWidth="lg"
+      subtitle="Isi Qcode, nama, dan deskripsi material."
+      maxWidth="md"
       footer={
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
-            No. dokumen <span className="font-mono text-slate-700">{referenceNo}</span>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] text-slate-400 truncate">
+            <span className="font-mono">{referenceNo}</span>
           </p>
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={onClose} disabled={submitting}>
               Batal
             </Button>
@@ -229,17 +233,28 @@ export function MaterialInboundFormModal({
               loading={submitting}
               disabled={!canSubmit}
             >
-              Simpan Material Masuk
+              Simpan
             </Button>
           </div>
         </div>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Qcode + saran material */}
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {/* Qcode */}
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Qcode</label>
-          <div className="flex items-start gap-2">
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-[11px] font-medium text-slate-500">Qcode</label>
+            {trimmedQuery && (
+              <span
+                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                  selected ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'
+                }`}
+              >
+                {selected ? 'Terdaftar' : 'Material baru'}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
                 type="text"
@@ -252,16 +267,15 @@ export function MaterialInboundFormModal({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    if (!selected && suggestions[0]) pickMaterial(suggestions[0]);
-                    else if (isNew) nameRef.current?.focus();
+                    if (!selected && suggestions[0] && trimmedQuery) pickMaterial(suggestions[0]);
                   }
                 }}
-                placeholder="Ketik Qcode, atau Qcode baru"
-                className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
+                placeholder="Ketik atau scan Qcode"
+                className={`${FIELD} font-mono ${query ? 'uppercase' : ''}`}
               />
 
-              {suggestOpen && !selected && suggestions.length > 0 && (
-                <ul className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden z-20 divide-y divide-slate-100">
+              {suggestOpen && !selected && trimmedQuery && suggestions.length > 0 && (
+                <ul className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden z-20 divide-y divide-slate-100">
                   {suggestions.map((mat) => (
                     <li key={mat.id}>
                       <button
@@ -270,12 +284,12 @@ export function MaterialInboundFormModal({
                           e.preventDefault();
                           pickMaterial(mat);
                         }}
-                        className="w-full px-3 py-2.5 text-left hover:bg-slate-50 cursor-pointer"
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
                       >
-                        <p className="text-xs font-semibold text-slate-900 truncate">
+                        <p className="text-xs font-medium text-slate-900 truncate">
                           {mat.nama_material}
                         </p>
-                        <p className="text-[11px] font-mono text-slate-500">{mat.qcode}</p>
+                        <p className="text-[11px] font-mono text-slate-400">{mat.qcode}</p>
                       </button>
                     </li>
                   ))}
@@ -283,151 +297,117 @@ export function MaterialInboundFormModal({
               )}
             </div>
 
-            <Button
-              variant="secondary"
+            <button
+              type="button"
               onClick={onRequestScanner}
-              icon={<QrCode className="w-4 h-4" />}
+              aria-label="Scan Qcode"
+              className="shrink-0 min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
             >
-              Scan
-            </Button>
+              <QrCode className="w-4 h-4" />
+            </button>
           </div>
-
-          {isNew && (
-            <p className="mt-1.5 flex items-center gap-1.5 text-xs text-blue-700">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              Qcode belum terdaftar. Isi nama dan deskripsi di bawah, material akan didaftarkan
-              otomatis.
-            </p>
-          )}
         </div>
 
+        {/* Nama */}
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Nama Material</label>
+          <label className={LABEL}>Nama Material</label>
           {selected ? (
-            <input
-              type="text"
-              readOnly
-              tabIndex={-1}
-              value={selected.nama_material}
-              className={READONLY_CLASS}
-            />
+            <input type="text" readOnly tabIndex={-1} value={selected.nama_material} className={LOCKED} />
           ) : (
             <input
-              ref={nameRef}
               type="text"
-              disabled={!isNew}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder={isNew ? 'Nama material baru' : 'Terisi otomatis jika Qcode sudah terdaftar'}
-              className={`${INPUT_CLASS} disabled:bg-slate-100 disabled:cursor-not-allowed`}
+              placeholder="Nama material"
+              className={FIELD}
             />
           )}
         </div>
 
+        {/* Deskripsi */}
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            Deskripsi Material
-          </label>
+          <label className={LABEL}>Deskripsi</label>
           {selected ? (
             <textarea
               readOnly
               tabIndex={-1}
               rows={2}
               value={selected.deskripsi || '-'}
-              className="w-full p-3 text-sm bg-slate-100 text-slate-700 border border-slate-200 rounded-lg cursor-not-allowed focus:outline-none"
+              className="w-full px-3 py-2 text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg resize-none focus:outline-none"
             />
           ) : (
             <textarea
               rows={2}
-              disabled={!isNew}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
-              placeholder={isNew ? 'Deskripsi material baru (opsional)' : 'Terisi otomatis jika Qcode sudah terdaftar'}
-              className="w-full p-3 text-sm bg-white disabled:bg-slate-100 disabled:cursor-not-allowed border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
+              placeholder="Deskripsi (opsional)"
+              className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg resize-none placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/10"
             />
           )}
         </div>
 
-        {isNew && (
-          <div className="sm:w-1/3">
-            <label className="block text-xs font-medium text-slate-700 mb-1">Satuan</label>
-            <select
-              value={newUnit}
-              onChange={(e) => setNewUnit(e.target.value as MaterialUnit)}
-              className={INPUT_CLASS}
-            >
-              {UNIT_OPTIONS.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Jumlah + satuan */}
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Stok Saat Ini{unit ? ` (${unit})` : ''}
-            </label>
-            <input
-              type="text"
-              readOnly
-              tabIndex={-1}
-              value={currentStock !== null ? formatNumber(currentStock) : ''}
-              placeholder="-"
-              className={`${READONLY_CLASS} font-mono tabular-nums`}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Jumlah Ditambahkan{unit ? ` (${unit})` : ''}
-            </label>
+            <label className={LABEL}>Jumlah Masuk</label>
             <input
               ref={qtyRef}
               type="number"
               inputMode="decimal"
               min="0"
               step="any"
-              disabled={!selected && !isNew}
               value={qty}
               onChange={(e) => setQty(e.target.value)}
               placeholder="0"
-              className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm font-mono tabular-nums bg-white disabled:bg-slate-100 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
+              className={`${FIELD} font-mono tabular-nums`}
             />
           </div>
-
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Stok Aktual Setelah Ditambah{unit ? ` (${unit})` : ''}
-            </label>
-            <input
-              type="text"
-              readOnly
-              tabIndex={-1}
-              value={totalActual !== null ? formatNumber(totalActual) : ''}
-              placeholder="-"
-              className="w-full min-h-[44px] md:min-h-[38px] px-3 text-sm font-mono tabular-nums font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg cursor-not-allowed focus:outline-none"
-            />
+            <label className={LABEL}>Satuan</label>
+            {selected ? (
+              <input type="text" readOnly tabIndex={-1} value={selected.satuan} className={LOCKED} />
+            ) : (
+              <select
+                value={newUnit}
+                onChange={(e) => setNewUnit(e.target.value as MaterialUnit)}
+                className={FIELD}
+              >
+                {UNIT_OPTIONS.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </div>
 
+        {/* Tanggal */}
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            Tanggal Material Masuk
-          </label>
+          <label className={LABEL}>Tanggal Masuk</label>
           <input
             type="datetime-local"
             required
             value={txDate}
             onChange={(e) => setTxDate(e.target.value)}
-            className={`${INPUT_CLASS} tabular-nums`}
+            className={`${FIELD} tabular-nums`}
           />
-          <p className="text-[11px] text-slate-500 mt-1">
-            Terisi waktu sekarang. Ubah jika material diterima di tanggal lain.
-          </p>
         </div>
+
+        {/* Ringkasan stok */}
+        {totalActual !== null && currentStock !== null && (
+          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+            <span className="text-slate-500">Stok</span>
+            <span className="font-mono tabular-nums text-slate-600">
+              {formatNumber(currentStock)}
+              <span className="mx-1.5 text-slate-300">→</span>
+              <strong className={qtyValid ? 'text-emerald-700' : 'text-slate-900'}>
+                {formatNumber(totalActual)}
+              </strong>{' '}
+              {unit}
+            </span>
+          </div>
+        )}
       </form>
     </Modal>
   );
