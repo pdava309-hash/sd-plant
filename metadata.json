@@ -1,0 +1,6 @@
+{
+  "name": "LogiStock WMS — Sistem Manajemen Material Gudang",
+  "description": "Sistem Manajemen Material Gudang (Warehouse Material Management System) responsif dengan dashboard analitik, kartu stok, stock opname, dan integrasi Supabase.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

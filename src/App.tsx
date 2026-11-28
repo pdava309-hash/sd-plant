@@ -1,0 +1,424 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Sidebar } from './components/layout/Sidebar';
+import { Header } from './components/layout/Header';
+import { BottomNav } from './components/layout/BottomNav';
+import { DashboardSkeleton } from './components/ui/Skeleton';
+import { ToastContainer, type ToastItem } from './components/ui/Toast';
+import { ConfirmDialog } from './components/ui/ConfirmDialog';
+import { DashboardView } from './components/warehouse/DashboardView';
+import { MaterialsView } from './components/warehouse/MaterialsView';
+import { MaterialFormModal } from './components/warehouse/MaterialFormModal';
+import { TransactionFormModal } from './components/warehouse/TransactionFormModal';
+import { StockOpnameView } from './components/warehouse/StockOpnameView';
+import { StockLedgerView } from './components/warehouse/StockLedgerView';
+import { ScannerModal } from './components/warehouse/ScannerModal';
+import { AuthView } from './components/warehouse/AuthView';
+import { DeploymentGuideModal } from './components/warehouse/DeploymentGuideModal';
+import type {
+  AppRoute,
+  Category,
+  Material,
+  Profile,
+  StockTransaction,
+  UserRole,
+} from './types/database';
+import { getSupabaseClient } from './lib/supabase/client';
+import { warehouseService } from './lib/supabase/warehouseService';
+
+export default function App() {
+  const [user, setUser] = useState<Profile | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [loadingData, setLoadingData] = useState(true);
+
+  const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [transactions, setTransactions] = useState<StockTransaction[]>([]);
+
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  // Modal & contextual states
+  const [txModalOpen, setTxModalOpen] = useState(false);
+  const [txModalType, setTxModalType] = useState<'in' | 'out'>('in');
+  const [txInitialMaterialId, setTxInitialMaterialId] = useState<string | null>(null);
+
+  const [materialModalOpen, setMaterialModalOpen] = useState(false);
+  const [editingMaterial, setEditingMaterial] = useState<Material | null>(null);
+  const [deletingMaterial, setDeletingMaterial] = useState<Material | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [setupGuideOpen, setSetupGuideOpen] = useState(false);
+  const [ledgerMaterialId, setLedgerMaterialId] = useState<string | null>(null);
+
+  const pushToast = useCallback(
+    (type: ToastItem['type'], title: string, message?: string) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev, { id, type, title, message }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4500);
+    },
+    []
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const loadWarehouseData = useCallback(async () => {
+    try {
+      const [cats, mats, txs] = await Promise.all([
+        warehouseService.fetchCategories(),
+        warehouseService.fetchMaterials(),
+        warehouseService.fetchTransactions(),
+      ]);
+      setCategories(cats);
+      setMaterials(mats);
+      setTransactions(txs);
+    } catch (err) {
+      pushToast(
+        'error',
+        'Gagal Memuat Data Gudang',
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat membaca database.'
+      );
+    } finally {
+      setLoadingData(false);
+    }
+  }, [pushToast]);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const sessionUser = await warehouseService.getSessionUser();
+        if (mounted) {
+          setUser(sessionUser);
+          setAuthChecking(false);
+          if (sessionUser) {
+            await loadWarehouseData();
+          } else {
+            setLoadingData(false);
+          }
+        }
+      } catch {
+        if (mounted) {
+          setAuthChecking(false);
+          setLoadingData(false);
+        }
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [loadWarehouseData]);
+
+  // Subscribe ke Supabase Realtime jika env aktif
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !user) return;
+
+    const channel = supabase
+      .channel('wms-realtime-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'materials' },
+        () => {
+          void loadWarehouseData();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'stock_transactions' },
+        () => {
+          void loadWarehouseData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user, loadWarehouseData]);
+
+  const lowStockCount = useMemo(
+    () =>
+      materials.filter(
+        (m) => m.status === 'Aktif' && m.stok_saat_ini <= m.stok_minimum
+      ).length,
+    [materials]
+  );
+
+  const openTransactionModal = (type: 'in' | 'out', materialId?: string) => {
+    setTxModalType(type);
+    setTxInitialMaterialId(materialId ?? null);
+    setTxModalOpen(true);
+  };
+
+  const handleViewMaterialLedger = (materialId: string) => {
+    setLedgerMaterialId(materialId);
+    setActiveRoute('ledger');
+  };
+
+  const handleSwitchDemoRole = async (role: UserRole) => {
+    const updated = await warehouseService.signInWithDemoRole(role);
+    setUser(updated);
+    pushToast(
+      'info',
+      `Peran Aktif: ${role === 'admin' ? 'Admin Gudang' : 'Staff Lapangan'}`,
+      role === 'admin'
+        ? 'Anda memiliki akses penuh termasuk CRUD master dan Stock Opname.'
+        : 'Mode operator lapangan aktif untuk pencatatan masuk/keluar cepat.'
+    );
+  };
+
+  const handleSignOut = async () => {
+    await warehouseService.signOut();
+    setUser(null);
+  };
+
+  const handleAuthenticated = async (profile: Profile) => {
+    setUser(profile);
+    setLoadingData(true);
+    await loadWarehouseData();
+    pushToast('success', `Selamat datang, ${profile.full_name}`);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingMaterial) return;
+    setDeleteLoading(true);
+    try {
+      await warehouseService.deleteMaterial(deletingMaterial.id);
+      await loadWarehouseData();
+      pushToast(
+        'success',
+        'Material Dihapus',
+        `${deletingMaterial.kode_sku} (${deletingMaterial.nama_material}) telah dihapus.`
+      );
+      setDeletingMaterial(null);
+    } catch (err) {
+      pushToast(
+        'error',
+        'Gagal Menghapus Material',
+        err instanceof Error ? err.message : 'Terjadi kesalahan.'
+      );
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-[#F4F6F9] p-6">
+        <DashboardSkeleton />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <AuthView onAuthenticated={handleAuthenticated} />
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex bg-[#F4F6F9] text-slate-900">
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {/* Desktop Left Sidebar */}
+      <Sidebar
+        activeRoute={activeRoute}
+        onNavigate={(route) => {
+          if (route !== 'ledger') setLedgerMaterialId(null);
+          setActiveRoute(route);
+        }}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        user={user}
+        onOpenTransaction={(type) => openTransactionModal(type)}
+        onOpenScanner={() => setScannerOpen(true)}
+        onOpenSetupGuide={() => setSetupGuideOpen(true)}
+        onSignOut={handleSignOut}
+        lowStockCount={lowStockCount}
+      />
+
+      {/* Right Main Area */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <Header
+          activeRoute={activeRoute}
+          user={user}
+          materials={materials}
+          onSelectMaterialFromSearch={(mat) => {
+            handleViewMaterialLedger(mat.id);
+          }}
+          onOpenScanner={() => setScannerOpen(true)}
+          onOpenTransaction={(type) => openTransactionModal(type)}
+          onSwitchDemoRole={handleSwitchDemoRole}
+          onOpenSetupGuide={() => setSetupGuideOpen(true)}
+          onSignOut={handleSignOut}
+        />
+
+        <main className="flex-1 p-4 lg:p-6 pb-24 md:pb-8 max-w-[1440px] w-full mx-auto">
+          {loadingData ? (
+            <DashboardSkeleton />
+          ) : (
+            <>
+              {activeRoute === 'dashboard' && (
+                <DashboardView
+                  materials={materials}
+                  transactions={transactions}
+                  onNavigate={setActiveRoute}
+                  onRestockMaterial={(id) => openTransactionModal('in', id)}
+                  onOpenTransaction={(type) => openTransactionModal(type)}
+                  onOpenScanner={() => setScannerOpen(true)}
+                  onViewMaterialLedger={handleViewMaterialLedger}
+                />
+              )}
+
+              {activeRoute === 'materials' && (
+                <MaterialsView
+                  materials={materials}
+                  categories={categories}
+                  userRole={user.role}
+                  onAddMaterial={() => {
+                    setEditingMaterial(null);
+                    setMaterialModalOpen(true);
+                  }}
+                  onEditMaterial={(mat) => {
+                    setEditingMaterial(mat);
+                    setMaterialModalOpen(true);
+                  }}
+                  onDeleteMaterial={(mat) => setDeletingMaterial(mat)}
+                  onQuickTransaction={(type, matId) => openTransactionModal(type, matId)}
+                  onViewLedger={handleViewMaterialLedger}
+                />
+              )}
+
+              {activeRoute === 'opname' && (
+                <StockOpnameView
+                  materials={materials}
+                  transactions={transactions}
+                  user={user}
+                  onSuccess={async () => {
+                    await loadWarehouseData();
+                    pushToast(
+                      'success',
+                      'Stock Opname Disimpan',
+                      'Stok sistem telah disesuaikan dan dicatat ke Kartu Stok.'
+                    );
+                  }}
+                  onError={(msg) => pushToast('error', 'Penyesuaian Gagal', msg)}
+                />
+              )}
+
+              {activeRoute === 'ledger' && (
+                <StockLedgerView
+                  materials={materials}
+                  transactions={transactions}
+                  initialMaterialId={ledgerMaterialId}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation + FAB */}
+      <BottomNav
+        activeRoute={activeRoute}
+        onNavigate={(route) => {
+          if (route !== 'ledger') setLedgerMaterialId(null);
+          setActiveRoute(route);
+        }}
+        onOpenQuickTransaction={() => openTransactionModal('in')}
+      />
+
+      {/* Modals */}
+      <TransactionFormModal
+        open={txModalOpen}
+        onClose={() => setTxModalOpen(false)}
+        initialType={txModalType}
+        initialMaterialId={txInitialMaterialId}
+        materials={materials}
+        user={user}
+        onRequestScanner={() => {
+          setTxModalOpen(false);
+          setScannerOpen(true);
+        }}
+        onSuccess={async (type, count) => {
+          await loadWarehouseData();
+          pushToast(
+            'success',
+            type === 'in' ? 'Barang Masuk Tercatat' : 'Barang Keluar Tercatat',
+            `${count} baris material berhasil diperbarui secara atomik.`
+          );
+        }}
+        onError={(msg) => pushToast('error', 'Transaksi Ditolak', msg)}
+      />
+
+      <MaterialFormModal
+        open={materialModalOpen}
+        onClose={() => setMaterialModalOpen(false)}
+        editingMaterial={editingMaterial}
+        categories={categories}
+        onSaved={async (mat, isEdit) => {
+          await loadWarehouseData();
+          pushToast(
+            'success',
+            isEdit ? 'Material Diperbarui' : 'Material Ditambahkan',
+            `${mat.kode_sku} — ${mat.nama_material}`
+          );
+        }}
+        onError={(msg) => pushToast('error', 'Gagal Menyimpan Material', msg)}
+      />
+
+      <ScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        materials={materials}
+        onAction={(action, matId) => {
+          if (action === 'ledger') {
+            handleViewMaterialLedger(matId);
+          } else {
+            openTransactionModal(action, matId);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingMaterial)}
+        onClose={() => setDeletingMaterial(null)}
+        onConfirm={handleConfirmDelete}
+        loading={deleteLoading}
+        title="Hapus Master Material?"
+        description={
+          deletingMaterial
+            ? `Anda akan menghapus ${deletingMaterial.kode_sku} (${deletingMaterial.nama_material}). Tindakan ini tidak dapat dibatalkan.`
+            : ''
+        }
+      />
+
+      <DeploymentGuideModal
+        open={setupGuideOpen}
+        onClose={() => setSetupGuideOpen(false)}
+        onResetDemoData={async () => {
+          warehouseService.resetLocalDemoData();
+          await loadWarehouseData();
+          setSetupGuideOpen(false);
+          pushToast('info', 'Data Demo Direset', 'Data awal gudang telah dipulihkan.');
+        }}
+      />
+    </div>
+  );
+}
